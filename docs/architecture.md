@@ -114,7 +114,8 @@ Cloudflare Cron Trigger (*/15)
   running on GitHub's own schedule.
 - **A rejected dispatch does not burn the cooldown**, so the next tick retries.
 - **The token never appears in a result** (asserted by `test/dispatch.mjs`).
-- `/api/dispatch?token=…` runs the same gate by hand and reports what it decided and why.
+- `GET /api/dispatch` (Bearer, or the deprecated `?token=`) runs the same gate by hand and
+  reports what it decided and why.
 - `/api/ingest?dryRun=1` proves the write credential in one request, so a run can never spend
   28 fare requests to discover it cannot write.
 

@@ -44,8 +44,8 @@ The Worker therefore carries a Cloudflare **Cron Trigger every 15 minutes**:
 | age unreadable | dispatch — a missed tick is the failure being removed |
 
 A rejected dispatch **does not burn the cooldown**, so the next tick retries. The token never
-appears in a result or a log line. `/api/dispatch?token=…` runs the same gate by hand and
-answers with what it decided and why.
+appears in a result or a log line. `GET /api/dispatch` with `Authorization: Bearer` runs the
+same gate by hand and answers with what it decided and why.
 
 ## Cost, in the units the free tier counts
 
@@ -110,15 +110,19 @@ node tools/render-state.mjs     # board.html from a real snapshot
 
 ## Verifying a deployment, in the order that actually finds problems
 
-1. `GET /api/ingest?token=…` — is there a snapshot at all?
-2. `POST /api/ingest?token=…&dryRun=1` — does the write credential work, without spending a
-   sweep?
+1. `GET /api/ingest` with `Authorization: Bearer <BOARD_TOKEN>` — is there a snapshot at all?
+   (The ingest endpoints accept **only** the header; `?token=` is a `401` here.)
+2. `POST /api/ingest?dryRun=1` with `Authorization: Bearer <BOARD_WRITE_TOKEN>` — does the write
+   credential work, without spending a sweep?
 3. `GET /api/board?token=…` — is the JSON well-formed and are all fares ≤ ceiling?
 4. `GET /s/<token>` — does the page render, and does the emitted script parse?
 5. `POST /api/push/test?token=…` — does a notification land **and open the board**? A `201`
    means accepted, not shown.
 6. `GET /api/dispatch?token=…` — does the stale gate decide correctly and report why?
 7. `node tools/smoke.mjs` — live page loads, emits its script, logs no console errors.
+
+Read routes (`/api/board`, `/api/push/*`, `/api/dispatch`) still accept `?token=` and mark the
+response `Deprecation: true` with a `Warning: 299` header; the header form is the one to adopt.
 
 ## When it is red
 

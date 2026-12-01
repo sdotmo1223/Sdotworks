@@ -17,6 +17,7 @@ Nothing here is simplified for presentation. Where something is a hack, it says 
 | This file + `project/AGENTS.md` | You now have the invariants and the file-by-file map. That is the working set. |
 | This file + `project/README.md` | You now also have deploy mechanics and the full failure-state table. |
 | This file + the source | `docs/architecture.md` and `docs/data-and-contracts.md` will save you an hour of reading before the code. |
+| This file, after round one | Read §16 before §13: it records which of the first review's findings survived checking against the code, and what changed because of them. §17 is the code appendix — excerpts with their reasoning left in. `docs/round-2-summary.md` is the round-two reply. |
 
 **The ask is not "find bugs".** The code is tested to a degree that is unusual for a personal
 tool (27 suites, ~1,000 assertions, plus adversarial fuzzing). The ask is:
@@ -132,7 +133,7 @@ committed to it. See `docs/security-and-redaction.md`.
               │  Authorization: <write token>      └──► state.json on disk
               ▼
         Cloudflare Worker (free tier)
-          ├─ POST /api/ingest?profile=rdu   → writes KV key "state:rdu"
+          ├─ POST /api/ingest?profile=rdu   → writes KV key "state" (RDU)
           │                                   …then evaluates watches (after the write)
           ├─ GET  /s/<TOKEN>                → the board page (token)
           ├─ GET  /rdu                      → the board page (public, no bell)
@@ -143,7 +144,7 @@ committed to it. See `docs/security-and-redaction.md`.
           └─ POST /api/dispatch             → same, for the cron trigger
               │
               ▼
-        KV namespace (free tier):  state:rdu · w:rdu:ATL · o:rdu (outbox) · subs
+        KV namespace (free tier):  state · w:rdu:ATL · out:rdu (outbox) · subs
 ```
 
 Two facts about this shape that matter for a review:
@@ -155,7 +156,7 @@ Two facts about this shape that matter for a review:
   reads the board to decide anything, except through `tools/recovery-gate.mjs`, which reads
   the board's own `ageMinutes` to decide whether to sweep at all.
 
-### The 14-request budget, and why the cadence is a lie
+### The request budget, and why the cadence is a lie
 
 The free CI runner cannot deliver a `*/15` cron. Measured: **24 runs in 24 h, median gap 60
 minutes, range 42–81** — GitHub coalesces and drops schedule events under load. So the code
@@ -164,12 +165,13 @@ re-checked inside the freshness ceiling*, at whatever cadence actually arrives.
 
 | Mechanism | What it does |
 |---|---|
-| **Route shard** | Each tick asks **7 of 14 routes × 2 dates = 14 requests**. Two ticks cover all 14 routes. |
+| **Request budget** | `SWEEP_MAX_REQUESTS` is **28** for RDU (`project/.github/workflows/sweep.yml`), which is a **full 14 routes × 2 dates = 28 requests** per delivered tick. Measured clean 28/28 on 2026-11-03. |
+| **Route shard** | When the budget is below a full sweep, a tick asks **7 of 14 routes × 2 dates = 14 requests**; two ticks cover all 14 routes. This is also the one-number revert path. |
 | **Tick-driven rotation** (`nextShard`) | Alternates on *tick count*, not clock parity. Clock parity would repeat under a 15-minute grid; a tick counter cannot. |
-| **Departure-aware window** | Once today's last departure has gone, the collector stops asking about today and spends the slot on day-after-tomorrow, so the window stays 48 h ahead at the same 14 requests. |
-| **Carry, not blank** | A route not asked about this tick keeps its previous row, stamped with its real fetch time. The page says `7/14 routes re-checked · 7 carried from 22:45 ET`. |
+| **Departure-aware window** | Once today's last departure has gone, the collector stops asking about today and spends the slot on day-after-tomorrow, so the window stays 48 h ahead at the same 28-request budget. |
+| **Carry, not blank** | A route not asked about this tick keeps its previous row, stamped with its real fetch time. The page says `n/14 routes re-checked · n carried from 22:45 ET`; a full tick says 14/14. |
 | **Recovery entry** | A second cron (`5,20,35,50`) sweeps **only** if the board is already ≥40 min old. A healthy hour costs one burst, not two. |
-| **Weekly lead probe** | ~1 tick in 7 buys **2 routes × 7 dates** instead of 7 routes × 2, because the 2-date window *censored* every lead-time observation at 48 h. Lead time cannot be learned from a window that never opens wider. |
+| **Weekly lead probe** | ~1 tick in 7 buys **2 routes × 7 dates** instead of the normal 14 routes × 2, because the 2-date window *censored* every lead-time observation at 48 h. Lead time cannot be learned from a window that never opens wider. |
 
 **The hard limit, and the one thing this design cannot fix.** A second cron entry is a second
 `schedule` event in the *same congested queue*, and the gate is evaluated *inside a run*. If
@@ -207,8 +209,8 @@ Every one of these was observed, and each one shaped the code:
 
 ### 4.2 What is stored
 
-One KV key per origin profile (`state:rdu`), a single JSON document. Last-write-wins, which
-is the interesting weakness — see §12.
+One KV key per origin profile — literally `state` for RDU, `state:<profile>` for the others —
+holding a single JSON document. Last-write-wins, which is the interesting weakness — see §12.
 
 | Field | Purpose | Bound |
 |---|---|---|
@@ -221,8 +223,9 @@ is the interesting weakness — see §12.
 | `lastAttempt` | One record per sweep attempt, so a *dead tick* and the *last good snapshot* are separable | single |
 | `lastShard`, `lastError`, `aborted`, `updatedAt` | Rotation state and the honest failure reason | single |
 
-Watches and the outbox live in **separate** keys (`w:<profile>:<DEST>`, `o:<profile>`) so a
-watch write can never damage the board.
+Watches and the outbox live in **separate** keys (`w:<profile>:<DEST>`, `out:<profile>`) so a
+watch write can never damage the board. The outbox prefix is `out:`, not `o:` — this packet
+said `o:`, which round one correctly called out.
 
 ### 4.3 Why the writes are digest-gated
 
@@ -250,8 +253,13 @@ read token. A leaked phone URL cannot overwrite the board, and a leaked CI crede
 read the watch list. That split was added after the design was already working, and it is one
 of the few security decisions that was not retrofitted badly.
 
-**The token is in the path, never a query string.** Query strings land in logs, `Referer`
-headers and shell history. An early version used `?token=`; it was replaced.
+**The page token is in the path; the API prefers a header.** Query strings land in logs,
+`Referer` headers and shell history. The ingest endpoints accept **only** `Authorization:
+Bearer` — a `?token=` there is a `401`. The read routes (`/api/board`, `/api/push/*`,
+`/api/dispatch`, `/api/watch`) still *accept* a query token for compatibility, and the Worker
+marks every such response `Deprecation: true` plus a `Warning: 299` header, so the header form
+is what gets adopted. The packet's earlier claim that `?token=` had been removed everywhere was
+wrong; see §16.2.
 
 ---
 
@@ -337,7 +345,9 @@ it cost something real.
    `$NaN`, `$undefined`, or a `-1` sentinel.
 4. **Politeness is not negotiable.** Strictly sequential, 2–5 s randomised, exactly one process
    touching Frontier. No parallel route fetches, no retries that multiply requests, no extra
-   warm-ups. **14 requests per tick, one origin (RDU).**
+   warm-ups. **A bounded burst, one origin (RDU).** The bound is 28 requests on a normal tick
+   (14 routes × 2 dates, measured clean 28/28 on 2026-11-03); `SWEEP_MAX_REQUESTS=14` and the
+   7-route shard are the revert path (`project/AGENTS.md` still states the old 14 — see §16.1).
 5. **Read-only, with a human handoff.** The board never authenticates on the customer's
    behalf, never stores Frontier credentials, and never requests checkout, payment or booking
    endpoints. It may link to Frontier's own search pages.
@@ -396,7 +406,9 @@ Principles that survived every review:
 
 - **The best move is above the fold.** One row answers the question; the grid is the evidence.
 - **Every row carries its own evidence**: when it was checked, the lowest fare, whether it was
-  carried from an earlier fetch, and a *leave by* estimate.
+  carried from an earlier fetch, and a *leave by* time — departure minus a **fixed 120-minute
+  airport buffer**, not live traffic — a label the first review rightly called an
+  overstatement (§16.3).
 - **Doors are anchors, not tabs.** `Board`, `Log`, `Notes` are anchors — a tab bar over the
   board would put the fare behind a tap and add a second navigation state.
 - **`?focus=<event key>` is the arrival path.** A notification opens the exact row and lights
@@ -486,7 +498,7 @@ notification code discarded a paid-for sweep).
 | Web Push | hand-implemented (no library) |
 | Database | one KV document per profile |
 | Recurring cost | $0. Workers Free + KV Free + public-repo Actions |
-| Requests to Frontier | 14 per tick, sequential, ~2m05s per sweep |
+| Requests to Frontier | 28 on a normal tick (14 routes × 2 dates; 14 on the weekly probe tick), sequential, ~2–3 min per sweep; the 14-request shard is the revert path |
 | Routes | RDU **14**; LGA 9 and PHL 22 are defined in code but *unscheduled* |
 | Source size | ~12,700 lines across `src/`, `collector/`, `test/`, `tools/`, `android/` |
 | Largest single files | `src/render.js` 2,137 · `src/index.js` 1,045 · `collector/collect.mjs` 894 |
@@ -503,11 +515,16 @@ not operating.
 Read this before proposing anything; several obvious ideas are already rejected here for
 reasons.
 
-1. **One KV document, last-write-wins.** The ingest write and a watch write can race. The
-   design survives it (watches carry their own last observation, so a missed snapshot does not
-   break them) but it is not correct under concurrency, and multi-user anything would need a
-   real store. **D1 was not used because it did not exist on the free tier this project
-   targeted at design time; that may no longer be true.**
+1. **Every KV record is last-write-wins, and the watch record has two writers.** The board
+   (`state`) has one writer, so the board itself is safe. But `w:rdu:<DEST>` is written by the
+   phone (`POST /api/watch` reads the record and writes it back) and by the ingest path
+   (`evaluateWatches` → `saveWatch`, `markDelivered`) — so a channel edit made during a sweep
+   can lose the `announced` advance (re-firing an alert), and a delete can be undone by a save
+   that listed the record before the delete landed. The outbox (`out:rdu`) is a single array
+   with **one** writer path today, so its clobber needs two overlapping ingest requests. Both
+   shrink to one key per fact (per-event outbox keys; watch settings separate from watch
+   state) or need a store with atomic updates. **D1 was not used because it did not exist on
+   the free tier this project targeted at design time; that may no longer be true.**
 2. **Watches are evaluated only on the ingest path.** If the collector writes straight to KV
    (the legacy `CF_API_TOKEN` path), **no notification ever fires** — that path has no hook.
    It is documented rather than prevented.
@@ -538,7 +555,8 @@ reasons.
 
 ## 13. What the owner wants back
 
-Ranked by value. Answer any subset; depth beats breadth.
+Ranked by value. Answer any subset; depth beats breadth. Round one's answers are in §16 —
+do not re-derive them.
 
 ### A. Architecture
 
@@ -548,8 +566,10 @@ Ranked by value. Answer any subset; depth beats breadth.
    owner's own phone.
 2. Collect-and-serve are split because a Worker cannot run Chromium. **If the collection moved
    to a device the owner already owns**, what breaks and what gets better?
-3. `state:rdu` is one last-write-wins document. Is D1 (or anything else that is free) clearly
-   better *now*, or is the race genuinely benign at one user?
+3. Every KV record is last-write-wins. The board has one writer; the **watch record** has two
+   (the phone's edit and the ingest path's evaluation). Is D1 — free tier, 100k writes/day —
+   clearly better *now*, or is splitting the watch record enough at one user? (The packet's
+   earlier claim that the board raced a watch write was wrong; §16.3 has the correction.)
 
 ### B. Honesty of the interface
 
@@ -691,7 +711,7 @@ in the `CLAIM`. That way a follow-up can ask about one answer instead of re-open
 | **GoWild** | Frontier's discount pass fare class: $0.01/segment + taxes/fees, capacity controlled |
 | **all-in / estimated all-in** | Fare as returned. The payload has **no** tax/fee field, so the total cannot be verified and is always labelled an estimate |
 | **sweep** | One collection run: warm up, then N routes × M dates, sequentially |
-| **shard** | The half of the route list a tick asks about (7 of 14) |
+| **shard** | The half of the route list a tick asks about when the budget is below a full sweep (7 of 14) |
 | **carry / carried row** | A row kept from an earlier fetch, stamped with its real fetch time, never re-dated |
 | **ceiling** | The price filter, $50.00 all-in |
 | **blackout / peak day** | A date GoWild is not bookable; rendered `Peak Day Charge $79+` |
@@ -700,3 +720,483 @@ in the `CLAIM`. That way a follow-up can ask about one answer instead of re-open
 | **DEAD** | A permanently failed outbox entry, kept as a tombstone so the event never re-queues |
 | **quiet workspace** | The agent-only harness that puts an app on a private overlay display instead of the owner's screen |
 | **FLAP / GRID** | The Android app's two skins, selected by the phone's theme |
+
+---
+
+## 16. Round one: the review, checked against the code
+
+*Added 2026-12-01. Every claim below was tested against `project/` — the verbatim source — rather
+than answered from this packet. The review arrived as prose; its findings are recorded here with
+a verdict, so the second round starts from what the code does.*
+
+| # | The review's finding | Verdict | Checked in |
+|---|---|---|---|
+| 1 | `?token=` still used in live docs, contradicting "never a query string" | **Right, and worse than reported** | `docs/operations.md` steps 1–2 cannot work at all; `handleIngest` in `src/index.js` |
+| 2 | The watch/ingest race is misdescribed; the outbox race matters more | **Half right** — the misdescription is real, the ranking is not | `src/outbox.mjs`, `src/watch.mjs`, `scheduled()` in `src/index.js` |
+| 3 | "sold out" overstates a closed GoWild bucket | **Right in substance, wrong about a contradiction** | the seat badge in `src/render.js` |
+| 4 | "leave by" is shipped but listed as not built | **Right; the buffer is 120 min, not 80** | `src/board.js:29,181`; `src/render.js:544` |
+| 5 | `delivered · shown` claims visibility the server lacks | **Right result, wrong mechanism** — the beacon exists; the log entry never carries its ack | service worker in `src/index.js`; `outboxStatus()`; `src/render.js:312–325` |
+| 6 | Both schedulers can die with no push | **Wrong** — a stale push exists, but it is pull-triggered only | `maybeStaleAlert()` in `src/index.js` |
+| 7 | Partial schema drift blanks seat counts with no error | **Right, and `seats n/a` is the visible tell** | `classifyFailure` in `collector/parse.mjs:113` |
+| 8 | Remove GitHub's recovery cron now that the Worker triggers it | **Declined for now** — the trigger is configured; the secret's state is unmeasured | `wrangler.toml:41`; `src/dispatch.mjs` |
+| 9 | Ship log coalescing as a data-only change first | **Already shipped** on 2026-11-13 | grouping in `src/render.js` |
+
+### 16.1 The correction the review could not make: the burst is 28, not 14
+
+The packet said 14 requests per tick and 7 of 14 routes. That was true until 2026-11-12. The
+workflow now budgets 28 for RDU, and the collector takes the whole list when the budget covers
+it:
+
+```yaml
+# project/.github/workflows/sweep.yml
+rdu) BUDGET=28 ;;
+```
+
+```js
+// project/collector/collect.mjs
+const wholeList = !forced && !probeDue && requestedBudget >= routePool.length * dates.length;
+```
+
+So a normal delivered tick asks **all 14 routes × 2 dates = 28 requests** (the weekly probe
+tick is 2 routes × 7 dates = 14), and the 7-route shard is
+now only the revert path — `SWEEP_MAX_REQUESTS=14`, one number, already written into the
+workflow's own rollback comment. `project/AGENTS.md` still states 14, which is a doc bug in the
+source copy, not the current behaviour. §3, §7 and §11 of this packet are corrected.
+
+Why it changes the review: anything that leaned on "14 requests" leaned on half the number, and
+the cost of the double sweep the review wants removed is 28 requests, not 14.
+
+### 16.2 Finding 1 — the token contradiction, stated precisely
+
+The contradiction is real. The exact shape is:
+
+- `POST /api/ingest` and `GET /api/ingest` **require** `Authorization: Bearer`. A query token
+  is ignored and answered `401` — so `docs/operations.md` steps 1 and 2 (`GET
+  /api/ingest?token=…`, `POST /api/ingest?token=…&dryRun=1`) fail as written. They predate the
+  read/write token split.
+- `/api/board`, `/api/push/*`, `/api/dispatch` and `/api/watch` still accept `?token=`. The
+  Worker wraps such responses with `Deprecation: true` and a `Warning: 299` header naming the
+  header form.
+- Pages keep the token in the path (`/s/<TOKEN>`).
+
+`docs/operations.md` and `docs/data-and-contracts.md` now say this. The remaining work item is
+removing the compatibility path, which needs a deploy and a phone check before the query form
+can be called gone.
+
+### 16.3 Findings 2–5, where the review was right and where it was not
+
+**The race (finding 2).** Right that `state` and a watch write never race — watches are
+`w:rdu:<DEST>`. Not right about the rest: the outbox is `out:rdu`, not `o:rdu`, and
+`scheduled()` does **not** sweep it. `scheduled()` runs `maybeDispatch` and `runPolicy`, and
+`runPolicy` only *reads* `outboxStatus`. The outbox has one writer path (`evaluateWatches` on
+ingest, including its `waitUntil`), so a clobber needs two overlapping ingest requests — rare,
+because the workflow has a concurrency group and one collector.
+
+The **watch record** is the more exposed one, the opposite of the review's ranking:
+`POST /api/watch` reads a record and writes it back (so it can overwrite an `announced` advance
+made by `markDelivered`, re-firing an alert), and `evaluateWatches` saves a record it listed
+before a delete landed (so a delete can be undone). Per-event outbox keys are still worth
+building — as hardening, not as the first fix. §12.1 carries the corrected description.
+
+**`delivered · shown` (finding 5).** The mechanism the review assumed was missing exists: the
+service worker POSTs `d.ack` (an encrypted `/api/push/seen?token=…`) after
+`showNotification()`, and `canaryStateFor()` uses that receipt for the masthead. What is broken
+is narrower and worse for the log: `outboxStatus()` copies `key, kind, dest, announce, state,
+createdAt, at, reason` onto each log entry and **drops `ack`**, while `render.js` prints
+`delivered · shown` only when `e.ack === 'shown'`. In production that branch is unreachable, so
+every sent entry reads `delivered · unconfirmed` even when the phone acknowledged it. The tests
+pass because their fixtures set `ack` directly.
+
+So the review's fix ("render accepted until a receipt proves shown") is already half-built and
+the page errs the other way. The smallest honest change is the join sketched in §17.7: the
+receipt is device-level and carries no event key today, so `outboxStatus()` cannot match a
+receipt to an entry on its own — matching by time would let one acknowledgement confirm every
+earlier send. The alternative is to delete the `shown` branch and report device-level
+confirmation only, which is what the masthead canary already does. The current code is neither
+claim.
+
+**`sold out` (finding 3).** Right that `0` is the GoWild bucket, not the aircraft; wrong that
+the packet contradicts itself. `left` vs `sold out` (§6.1) is which alert fires when a *watched
+departure passes*; the `sold out` badge (§4.1) is the seat count on a row that is still ahead.
+Both are consistent — and both would read better as **`0 GoWild left`** (or `GoWild closed`)
+than `sold out`. That change is not made in this copy: it touches `render.js`, the Android skin
+and the sold-out fixtures, and is listed as an item below.
+
+**`leave by` (finding 4).** Shipped on every row as departure minus `AIRPORT_BUFFER_MIN`
+(`src/board.js:29`), which is **120 minutes**, not the 80 the review assumed. The point stands
+anyway: "leave by" reads as traffic- and TSA-aware, and a fixed two-hour subtraction is neither.
+`docs/questions-for-review.md` §5 listed it as "considered and not built", which was stale; that
+is corrected, and the label itself is an item below.
+
+### 16.4 Findings 6–8: one accepted, two not
+
+**The silent dual-scheduler death (finding 6).** Wrong as stated — and chasing it exposed a
+contradiction in the code's own intent. Two independent notices already exist:
+
+- `maybeStaleAlert()` on every token-page render and on `GET /api/board`: past the 3-hour
+  ceiling, with a device enrolled and the 6-hour dedupe clear, it sends *"collector silent Nh"*.
+- The **health tier inside `scheduled()`**: every cron tick, `runPolicy` calls
+  `isDegraded(lastSuccess, lastDispatch)` and past 90 minutes with no success and no dispatch
+  sends *"GoWild health: trigger degraded"*, deduped by fingerprint so it is one push per
+  transition.
+
+So a GitHub-only stall, with Cloudflare alive and a device enrolled, does alert without anyone
+opening the page. The residual is narrower and worse: `isDegraded` treats a recent **dispatch**
+as recovery, which contradicts that module's own comment ("a dispatch that queued a run that
+never started is not recovery"). A workflow that accepts `workflow_dispatch` but never starts a
+run — disabled workflow, exhausted minutes, a bad `ref` — therefore looks healthy forever. That
+is §16.8 item 8. A total Cloudflare outage still cannot alert, because nothing is left running
+to send it; no code change fixes that one.
+
+**Removing GitHub's recovery cron (finding 8).** Declined this round, on evidence: the Cron
+Trigger is already configured (`[triggers] crons = ["*/15 * * * *"]`), but whether
+`GH_DISPATCH_TOKEN` is set on the live Worker cannot be established from this packet, and
+`maybeDispatch()` is a documented no-op without it. Removing the in-GitHub fallback before the
+out-of-GitHub path is measured would leave zero recovery. The measurement is cheap because
+`GET /api/dispatch` already reports `dispatched` and the reason; a week of daily curls decides
+it.
+
+**The schema canary (finding 7).** Accepted, with one correction: a renamed seat field does not
+blank a row silently — `normalizeSeats` returns `null` and the page prints `seats n/a`, a
+visible tell. The canary is still right, because `n/a` on every row for three ticks is a schema
+change nobody is told about. The proposed rule (warn when `seats === null` on 100% of rows for
+three consecutive sweeps, or `durationMinutes()` fails on any row) is the version to build.
+
+### 16.5 The log coalescing already shipped
+
+The review asks to ship it "as a standalone data-only change" first. It shipped on 2026-11-13:
+`render.js` groups by `day|dest|kind|state`, four active groups plus thirty archived, each with
+a count and an expandable trail. The 64-row day that motivated it is the measurement in the
+code's own comment. There is nothing left to sequence before the design choice.
+
+### 16.6 The next 10× idea: the inputs already exist
+
+The scarcity/release-window hint is the strongest item in the review and cheaper than it
+estimates, because the data is already stored:
+
+| Input | Where | Bound |
+|---|---|---|
+| first sighting of a (route, date, flight) | `state.firstSeen` | 800 keys |
+| every itinerary, including the pre-flip standard fare | `state.fares` | 21-day window |
+| digest transitions | `state.history` | capped |
+| release-time model, already computed | `src/timing.mjs` (`releaseTiming`, `MIN_SAMPLES = 10`) | per route |
+| weekday departure pattern | `src/schedule.mjs`, `src/frequency.js` | matrix |
+
+So the proof-of-concept is a read-only report over one snapshot, not a new collection path — and
+the honesty rule is already implemented: `timing.mjs` refuses to print an hour below ten
+samples and states the shortfall (fare mechanics keeps its own, smaller gate — `MIN_SAMPLES = 3`
+in `pricing.mjs` — for a different claim). The review's `n ≥ 5` sits between the two; pick one
+per statistic and say which. Survival ("lasts ~3.5 h") is the
+genuinely new statistic: `firstSeen` gives the start, `history` gives the disappearance or Peak
+flip, and the two are not currently joined.
+
+### 16.7 Where the files the review asked for are
+
+`project/` in this packet's repository is the verbatim source, not an excerpt. The files named,
+plus the two that settle the race and the log, and what each is for:
+
+| File | Read | For |
+|---|---|---|
+| `project/collector/parse.mjs` | `classifyFailure` (line 113), `normalizeSeats`, `durationMinutes` | the "nothing parsed" gate and the field shapes |
+| `project/.github/workflows/sweep.yml` | the two cron entries, the recovery gate, `BUDGET=28` | the 28-request burst and the in-GitHub fallback |
+| `project/src/index.js` | `boardAuthorized`/`ingestAuthorized`, `handleIngest`, `maybeStaleAlert`, `scheduled()` (line 1028) | findings 1 and 6 |
+| `project/src/outbox.mjs` | `outboxKey`, `enqueueEntries`, `sweepOutbox`, `outboxStatus` | finding 2 and the dropped `ack` in finding 5 |
+| `project/src/render.js` | 295–330 (grouping), 528–545 (seats, leave-by) | findings 3, 4, 5, 9 |
+
+§17 carries the excerpts that settle most of this from the document alone. If a full file is
+needed, ask for one at a time; `render.js` alone is 2,137 lines.
+
+### 16.8 Still open in the code
+
+Not done in this copy, in the order they are worth doing:
+
+1. **`ack` on the log entry** — join the receipt by event key (three small edits, sketched in
+   §17.7), or delete the `shown` branch and let the canary carry confirmation.
+2. **`0 GoWild left`** instead of `sold out` — renderer, Android skin, fixtures, tests.
+3. **"leave by" label** — `−120m: 05:10` or a user-set buffer, instead of an imperative.
+4. **Query-token removal** — after the docs use the header everywhere, delete the
+   `searchParams.get('token')` fallbacks; the deprecation header is already in place.
+5. **Schema canary** — the 3-sweep field-presence warning from 16.4.
+6. **Split the watch record** — settings and observation in separate keys, which removes the
+   phone-vs-ingest overwrite without a database.
+7. **`AGENTS.md` I4** — 14 → 28, or the budget back to 14. One of the two.
+8. **`isDegraded` accepts a dispatch as recovery** — `src/health.mjs` returns not-degraded when
+   `dispatch:last` is recent, so a dispatch whose run never starts silences the health tier.
+   The module's header says the opposite; `test/health.mjs` enshrines the behaviour ("a recent
+   dispatch is enough"). So this is an intent decision, not a live defect: either the comment
+   changes, or degraded requires a successful run after the dispatch.
+
+---
+
+## 17. Code appendix — what the coding actually looks like
+
+This section exists because the reviewer cannot open the repository, and prose about a codebase
+is not the codebase. Six excerpts follow, chosen because each shows a different muscle, not
+because they are pretty. **The comments are the code's own** — including the measurements and
+dates — not annotations written for this packet, because the comment style is part of what is
+being shown.
+
+Nothing here is sensitive: no token, key, hostname, cookie or endpoint appears, and `project/`
+already carries every line verbatim. Excerpts are elided with `// …` where a block continues.
+
+### 17.1 The house style, in five rules
+
+1. **Zero runtime dependencies.** No framework, no bundler, no build step, no TypeScript. Web
+   Push is implemented from the RFCs over WebCrypto rather than pulled from npm (17.2).
+2. **Every non-obvious line carries the failure that produced it, with a date.** "Measured on the
+   S23, 2026-11-13" is a comment style, and it is why the file reads as a log of mistakes rather
+   than a description of features.
+3. **The boundary enforces the invariant, not the caller.** The collector refuses to write a
+   failed sweep; the Worker refuses it *again* at the write endpoint (17.3).
+4. **Side paths return `{ ok: false, reason }`; they never throw into the path that matters.**
+   A push provider having a bad day must not be able to cost the snapshot that paid for it.
+5. **`null`, `0` and "unknown" are three different values, everywhere.** A sold-out row keeps
+   `0`; an unread seat field is `null` and prints `seats n/a`; neither becomes `undefined` (17.4).
+
+The tests are plain Node scripts (`assert` + a `check()` wrapper) collected by `test/all.mjs`:
+27 suites, no test framework to configure, and no mocking library — the push suite decrypts what
+the Worker encrypts, and the page suite runs `new Function()` on the emitted client script
+(17.6).
+
+### 17.2 Exhibit A — RFC 8291 and 8292 by hand, with the bug that proved it
+
+This is the hardest code in the project and the one worth reading first: `src/push.mjs`, 333
+lines, no dependency, encrypting to the device's own key so that a board link can ride inside a
+notification.
+
+```js
+// project/src/push.mjs
+// RFC 8291 section 3.4, then RFC 8188's single-record framing.
+export async function encryptPayload(payload, p256dh, auth, salt = null) {
+  const uaPub = fromB64u(p256dh);
+  const authSecret = fromB64u(auth);
+  if (uaPub.length !== 65) throw new Error('bad p256dh length');
+  if (!authSecret.length) throw new Error('missing auth secret');
+  const as = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', as.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', uaPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, as.privateKey, 256));
+  const keyInfo = concat(enc.encode('WebPush: info'), new Uint8Array([0]), uaPub, asPub);
+  const ikm = await hkdf(shared, authSecret, keyInfo, 32);
+  const s = salt || crypto.getRandomValues(new Uint8Array(16));
+  // The info is the label followed by ONE zero octet. The trailing 0x01 of RFC 8188's
+  // HKDF-Expand(info, L) is the block counter, and WebCrypto appends it itself -- adding
+  // it here produced a key Chrome could not decrypt, and Chrome drops such a message
+  // without a word: measured on the S23, 2026-11-13, where a payload push vanished and a
+  // body-less push to the same subscription arrived normally.
+  const cek = await hkdf(ikm, s, concat(enc.encode('Content-Encoding: aes128gcm'), new Uint8Array([0])), 16);
+  const nonce = await hkdf(ikm, s, concat(enc.encode('Content-Encoding: nonce'), new Uint8Array([0])), 12);
+  const cekKey = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const plaintext = concat(enc.encode(JSON.stringify(payload)), new Uint8Array([2]));
+  const ct = new Uint8Array(
+    await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, tagLength: 128 }, cekKey, plaintext),
+  );
+  const rs = 4096;
+  const header = concat(
+    s,
+    new Uint8Array([(rs >>> 24) & 255, (rs >>> 16) & 255, (rs >>> 8) & 255, rs & 255]),
+    new Uint8Array([asPub.length]),
+    asPub,
+  );
+  return concat(header, ct);
+}
+```
+
+Two things this exhibit is meant to show beyond the crypto: the comment records the exact
+failure mode (`Chrome drops such a message without a word`) and the measurement that localized
+it (a payload push vanished while a body-less push to the same subscription arrived), and the
+`sendEmpty()` path next to it exists only so the Worker can tell *"the push service never
+delivered"* from *"Chrome delivered something it could not decrypt"* — two failures that look
+identical from a `201`.
+
+### 17.3 Exhibit B — the write boundary, twice
+
+```js
+// project/src/index.js
+// Constant-time compare: the ingest token must not be probeable by timing.
+function sameSecret(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a.length || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+// … and, in the same handler, refusing to let a failed sweep erase a good board:
+if (!payload.sweeps.some((s) => s && s.ok === true)) {
+  return json(
+    { ok: false, state: 'no-usable-sweep', message: 'Refusing to overwrite the board with a failed sweep.' },
+    409,
+  );
+}
+```
+
+The invariant is stated in `project/AGENTS.md` (I2), enforced in the collector, and then
+enforced *again* here — because the second check is the one a collector bug cannot get past.
+
+### 17.4 Exhibit C — normalizing a payload that was never designed for this
+
+```js
+// project/collector/parse.mjs
+// goWildFareSeatsRemaining is either null or a string like "3 Seats Left!".
+// It is never a plain number, so naive rendering would show "undefined".
+export function normalizeSeats(value) {
+  // 0 is a fact (sold out) and must survive; only negatives and jokes are nulled.
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value;
+  if (typeof value === 'string') {
+    const m = value.match(/\d+/);
+    if (m) return Number(m[0]);
+  }
+  return null;
+}
+
+// Why did a whole sweep fail? The distinct signatures matter because they need
+// different human responses: a blocked sweep means wait, a 404-everywhere sweep
+// means the session cookie expired and the user must replace it.
+export function classifyFailure(sweeps) {
+  if (!Array.isArray(sweeps) || !sweeps.length) return 'error';
+  const ok = sweeps.filter((s) => s.ok).length;
+  if (ok > 0) return null;
+  const blocked = sweeps.filter((s) => s.blocked).length;
+  if (blocked === sweeps.length) return 'blocked';
+  if (sweeps.filter((s) => s.notServed).length === sweeps.length) return 'profile';
+  const notFound = sweeps.filter((s) => s.reason === 'not-found').length;
+  if (notFound === sweeps.length) return 'auth';
+  if (notFound > sweeps.length / 2) return 'auth';
+  return 'error';
+}
+```
+
+The rule that keeps this tractable: **upstream shapes stop at `parse.mjs`.** `board.js` and
+`render.js` never see a Frontier field, so a rename upstream cannot leak into the UI as a
+rendering bug — it can only produce a status that says what happened.
+
+### 17.5 Exhibit D — the retry ladder, and where it stops
+
+```js
+// project/src/outbox.mjs
+export function backoffMs(attempts) {
+  const n = Math.max(1, Number(attempts) || 1);
+  return Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** (n - 1));
+}
+
+// Same classification the immediate retry uses, applied to a reason string rather
+// than a status: a permanent 4xx must not be retried into a loop, and a network
+// error (no status at all) is exactly what a retry is for.
+export function retryableReason(reason) {
+  const m = /HTTP\s+(\d{3})/i.exec(String(reason == null ? '' : reason));
+  if (!m) return true;
+  const status = Number(m[1]);
+  return status === 0 || status === 408 || status === 429 || status >= 500;
+}
+
+// … in sweepOutbox(), the decision:
+e.attempts = Number(e.attempts || 0) + 1;
+e.lastReason = failed.map((f) => `${f.channel}: ${f.reason}`).join('; ');
+const permanent = failed.every((f) => !retryableReason(f.reason));
+if (e.attempts >= MAX_ATTEMPTS || permanent) {
+  e.state = 'dead';
+  e.deadAt = now;
+  out.dead += 1;
+} else {
+  e.nextAt = now + backoffMs(e.attempts);
+}
+```
+
+`dead` is a tombstone, not a deletion: the event must never be re-queued, and the board must be
+able to say *"watch delivery failing"* with the provider's own reason. That is the whole reason
+the outbox exists instead of a fire-and-forget POST.
+
+### 17.6 Exhibit E — two tests that assert what markup cannot
+
+```js
+// project/test/stress.mjs
+// The bug this guards against: the client script is emitted from a template
+// literal, so a \r\n written as an escape collapses into a real line break
+// inside a string literal. The page still renders perfectly — only pin, calendar
+// export and the PWA wiring die, with one console exception nobody sees. Every
+// HTML assertion passed while the feature was completely dead.
+check('the delivered page ships a client script that actually parses', () => {
+  const html = renderPage(buildBoard(state), state, [], Date.now());
+  const m = /<script>([\s\S]*?)<\/script>/.exec(html);
+  assert.ok(m, 'the page must carry its client script');
+  assert.doesNotThrow(() => new Function(m[1]), 'a syntax error here silently kills pin and calendar export');
+});
+```
+
+```js
+// project/test/channel.mjs
+// No new vocabulary: every state label must be the existing family plus the one
+// acknowledgement suffix. A separate word ("acknowledged", "verified") would be a
+// second scale the reader has to learn.
+const labels = [...mixed.matchAll(/class="evstate[^"]*">([^<]+)</g)].map((m) => m[1]);
+ok(
+  labels.every((t) => /^(delivered( \u00b7 (shown|unconfirmed))?|retrying|dead|expired)$/.test(t)),
+  'the ack extends delivered/retrying/dead/expired rather than inventing a tier: ' + labels.join(' | '),
+);
+```
+
+The second one is the kind of assertion this codebase leans on: not "does it contain the
+string" but "is every label in one closed set" — a vocabulary test, because two scales for one
+fact is the honesty failure that is hardest to see.
+
+### 17.7 Exhibit F — what a change looks like here
+
+§16.8's first open item is the `ack` join, and it is a useful specimen: the first version of
+this packet called it "one line", which was wrong, because the receipt is device-level and
+carries no event key. The honest change is four small edits, sketched below — **proposed, not
+applied**:
+
+```diff
+# 1. the receipt carries the event it is about (src/watch.mjs, appPushPayload)
+-    ack: token ? `/api/push/seen?token=${encodeURIComponent(token)}` : null,
++    ack: token ? `/api/push/seen?token=${encodeURIComponent(token)}&ev=${encodeURIComponent(focus || '')}` : null,
+
+# 2. the route passes it (src/index.js, /api/push/seen)
+-    const res = await recordSeen(env, url.searchParams.get('at') || now, now);
++    const res = await recordSeen(env, url.searchParams.get('at') || now, now, url.searchParams.get('ev') || '');
+
+# 3. the store keeps it (src/push.mjs, recordSeen)
+-export async function recordSeen(env, at, now = Date.now()) {
++export async function recordSeen(env, at, now = Date.now(), ev = '') {
+-  await kv.put(SEEN_KEY, JSON.stringify({ at: t }));
++  await kv.put(SEEN_KEY, JSON.stringify({ at: t, ev: String(ev || '') || null }));
+
+# 4. the log joins by key, never by time (src/outbox.mjs, outboxStatus)
++  const seen = await readSeen(env);   // two lines, beside readOutbox()
++  // …
++      ack: seen && seen.ev && seen.ev === e.key ? 'shown' : null,
+```
+
+Step 4 is the one to get right: matching on the key is a claim about *that* event; matching on
+time alone would let one acknowledgement confirm every earlier send, which is the same class of
+lie the log exists to prevent. The alternative — deleting the `shown` branch and letting the
+masthead canary speak for the device — is smaller and defensible, and it is what the code does
+today, unlabelled.
+
+### 17.8 The shape of the whole thing, and where to start
+
+| File | Lines | What it is |
+|---|---|---|
+| `src/render.js` | 2,137 | the entire page: one template literal, one client script |
+| `src/index.js` | 1,045 | the Worker router, token gates, routes, cron handler |
+| `collector/collect.mjs` | 894 | Playwright sweep, rotation, merge, write |
+| `src/outbox.mjs` | 358 | delivery state machine and tombstones |
+| `src/push.mjs` | 333 | VAPID, aes128gcm, subscriptions, canary |
+| `src/board.js` | 315 | the status machine (never sees an upstream field) |
+| `collector/parse.mjs` | 297 | upstream → normalized rows; the failure classifier |
+| `test/` | ~6,200 | 27 suites via `test/all.mjs`, plain `assert`, no framework |
+
+A 20-minute reading order, if the packet's questions are the goal rather than a full audit:
+
+1. `collector/parse.mjs` — what the upstream actually is, and how it is tamed.
+2. `src/board.js` — the status machine; every empty-state rule lives here.
+3. `src/outbox.mjs` — the delivery promises, including where they are allowed to fail.
+4. `src/index.js` — token split, write boundary, `maybeStaleAlert`, `scheduled()`.
+5. `src/render.js` — only `rowHtml`, the log block and the failure cards.
+6. `test/shapes.mjs` + `test/channel.mjs` — what "tested" means in this project.
+
+**What this code is not**, stated plainly so the review can calibrate: it is not typed, not
+modular beyond `src/`, not multi-user, and not defensive against a hostile client (the token is
+the whole authorisation model). Its defensive effort is spent in one direction — never showing a
+confident wrong answer — and that is a deliberate bet about a single reader on a phone at a
+gate, not an accident of skill.

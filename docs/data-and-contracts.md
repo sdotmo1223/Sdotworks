@@ -92,9 +92,14 @@ would burn thousands of writes/day and the free tier would close the door.
 read token. A leaked phone URL cannot overwrite the board; a leaked CI credential cannot read
 the watch list.
 
-**Never a token in a query string.** Query strings reach logs, `Referer` headers and shell
-history. An early version used `?token=`; it was replaced, and the review that caught it is
-recorded in `project/docs/ui-review/BLEND.md` §2 item 5.
+**The page token is in the path; the API prefers a header.** Query strings reach logs,
+`Referer` headers and shell history. The ingest endpoints accept **only** `Authorization:
+Bearer` — a `?token=` there is a `401`. The read routes (`/api/board`, `/api/push/*`,
+`/api/dispatch`, `/api/watch`) still accept a query token for compatibility and the Worker
+marks such responses `Deprecation: true` plus a `Warning: 299` header, so the header form is
+what gets adopted. The earlier claim here that `?token=` had been removed everywhere was wrong:
+the split covers ingest, not reads. The review that first caught the query string is recorded in
+`project/docs/ui-review/BLEND.md` §2 item 5.
 
 ## 5. The upstream-to-row mapping
 

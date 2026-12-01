@@ -34,8 +34,11 @@ support, and either fixes the claim or the data. The known-and-labelled ones do 
 
 ## 3. Data — one KV document
 
-`state:rdu` is a single JSON document, last-write-wins. A watch write and an ingest write can
-race. It is benign at one user because watches carry their own last observation.
+The board (`state`) is a single JSON document with one writer. The **watch record**
+(`w:rdu:<DEST>`) has two: the phone's edit and the ingest path's evaluation. Is D1 — free
+tier, 100k writes/day — clearly better *now*, or is splitting the watch record enough at one
+user? (The packet's earlier claim that the board raced a watch write was wrong; see
+`REVIEW-PACKET.md` §16.3.)
 
 **A good answer:** either shows the race is actually benign (with a reason), or shows a
 free-tier option that is clearly better *without* adding a new failure mode to a system whose
@@ -61,8 +64,9 @@ names what it gives up.
 
 Constraints are hard: **$0 recurring, one user, read-only, polite to Frontier**.
 
-Considered and not built: multi-origin revival; a "can I make it" leave-by estimator; a
-shared read-only board for a friend; fare-survival prediction from the `fares` ledger; a
+Considered and not built: multi-origin revival; a "can I make it" leave-by estimator that uses
+real drive times and TSA waits (the board ships a fixed departure − 120 min instead); a shared
+read-only board for a friend; fare-survival prediction from the `fares` ledger; a
 route-discovery probe for city pairs not currently served.
 
 **A good answer:** one idea, the constraint it respects, and the smallest version that would
