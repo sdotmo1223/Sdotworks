@@ -515,6 +515,14 @@ function routeCheck(r, ctx) {
   return `<span class="rcheck${age >= 60 ? ' warn' : ''}">checked \u2264 ${esc(spanText(age))}</span>`;
 }
 
+// I3: never $NaN, never $0.01. The board filters fares before they reach a row, so this
+// guard should never fire; it exists because a corrupted snapshot or a partial parse should
+// print "fare n/a" rather than a number the owner might act on.
+function fmtFare(v) {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0.01 ? `$${n.toFixed(2)}` : 'fare n/a';
+}
+
 function rowHtml(r, ctx = {}) {
   const watched = Boolean(ctx && ctx.canWatch && ctx.watched && ctx.watched.has(r.dest));
   const nextDay = dayOf(r.arr) && dayOf(r.dep) && dayOf(r.arr) !== dayOf(r.dep);
@@ -550,7 +558,7 @@ function rowHtml(r, ctx = {}) {
         </div>
       </div>
       <div class="fare">
-        <span class="amt">$${r.allin.toFixed(2)}</span>
+        <span class="amt">${fmtFare(r.allin)}</span>
         <span class="unit">est. all-in</span>
         ${routeCheck(r, ctx)}
         <a class="act book" href="https://booking.flyfrontier.com/Flight/InternalSelect?o1={ORIGIN}&d1=${esc(r.dest)}&dd1=${esc(r.date)}&ADT=1&mon=true&promo=" target="_blank" rel="noopener noreferrer" title="Opens Frontier's own search for this date. The fare there is live; the fare here is a snapshot.">Search &#8599;</a>
@@ -1875,16 +1883,29 @@ window.__wcfg = ${watchJson};
   // the one nobody tested.
   function focusRow(date, dep) {
     if (!date || !dep) return false;
-    var rows = document.querySelectorAll('li.row');
+    // Scoped to #rows: the Best move card is also a li.row, so a bare 'li.row' could land
+    // on the hero and light the wrong thing (or match it first and never reach the board).
+    var rows = document.querySelectorAll('#rows li.row');
+    var hit = null;
     for (var j = 0; j < rows.length; j++) {
       var d = rows[j].getAttribute('data-dep') || '';
       if (rows[j].getAttribute('data-date') === date && d.indexOf(dep) >= 0) {
-        rows[j].className += ' is-focus';
-        rows[j].scrollIntoView({ block: 'center' });
-        return true;
+        hit = rows[j];
+        break;
       }
     }
-    return false;
+    if (!hit) return false;
+    // One focus at a time: className += would stack 'is-focus' on every repeat tap.
+    var lit = document.querySelectorAll('#rows li.row.is-focus');
+    for (var p = 0; p < lit.length; p++) lit[p].classList.remove('is-focus');
+    // The row may be folded away; open its container rather than scrolling to a closed line.
+    var fold = hit.closest && hit.closest('details.folded');
+    if (fold) fold.open = true;
+    hit.classList.add('is-focus');
+    // A filter may be hiding the row. Do not clear the owner's search: light nothing and
+    // leave the filter alone, because silently dropping it loses what they were reading.
+    if (hit.offsetParent !== null) hit.scrollIntoView({ block: 'center' });
+    return true;
   }
   (function () {
     var want = '';

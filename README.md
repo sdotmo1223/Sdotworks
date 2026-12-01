@@ -56,6 +56,7 @@ is the block the reviewer copies.
 | `docs/round-3-summary.md` | Round three: the six decisions, what each one costs to build, and the one item still open. |
 | `docs/round-4-summary.md` | Round four: the review-loop and board roadmap — ranked proposals, not yet built. |
 | `docs/ui-findings-review.md` | A second read of the UI agent's findings: which hold, which don't, and the proposal that reverses a filed decision. |
+| `docs/return-trip-review.md` | The return-leg proposal checked against the collector: what holds, and the three prerequisites.
 | `REVIEW-PACKET.md` §14 | The block format a reply must come back in to be filed. |
 | `inbox/README.md` | The return channel, end to end: paste → file → resolve → read in a later session. |
 | `tools/ingest-response.mjs` | Files a pasted reply into `inbox/`; validates every block and writes nothing if one is malformed. |

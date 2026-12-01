@@ -14,7 +14,7 @@ cookie, key or live hostname appears in it. `SECURITY.md` has the exact list.
 
 | Asked for | Path | Lines |
 |---|---|---|
-| **The UI** | `project/src/render.js` | 2,137 |
+| **The UI** | `project/src/render.js` | 2,158 |
 | The status machine behind the UI | `project/src/board.js` | 315 |
 | The design intent, surface by surface | `project/docs/ui-review/BRIEF.md` | 409 |
 | The five-concept comparison and the blends | `project/docs/ui-review/BLEND.md` | 143 |
@@ -41,7 +41,9 @@ review:
 
 **Both are pinned**: their headers say *"commit 2938f73 plus the uncommitted U-F density pass
 (2026-11-13)"*. The UI has moved since — the copy inside `UI-CODE.md` is 1,997 lines and the
-file is 2,137 — so:
+file is 2,158, and on 2026-12-01 the tree gained two fixes (`focusRow` scoped to `#rows` with one
+focus at a time, and a fare guard that prints `fare n/a` instead of `$NaN`) — so the snapshot
+predates those too:
 
 - for **current behaviour**, send `project/src/render.js`;
 - for the **design argument** and the numbered surfaces the brief refers to, `UI-CODE.md` is

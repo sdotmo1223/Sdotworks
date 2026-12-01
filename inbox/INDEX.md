@@ -3,7 +3,7 @@
 Filed responses from the reviewer. Maintained by `tools/ingest-response.mjs` — do not edit
 by hand; run `node tools/ingest-response.mjs --reindex` after resolving one.
 
-19 filed, 1 open.
+20 filed, 1 open.
 
 | Filed | Id | Kind | Area | Severity | Status | Claim |
 |---|---|---|---|---|---|---|
@@ -25,4 +25,5 @@ by hand; run `node tools/ingest-response.mjs --reindex` after resolving one.
 | 2026-12-01 | `r2-q7-keep-state-in-key-pin-failures` | answer | design | important | accepted | Keep day\|dest\|kind\|state as the grouping key so the archive trail stays self-proving, and sort dead and retrying groups above delivered gro… |
 | 2026-12-01 | `recessive-log-overclaims-shown` | correction | interface | important | done | The proposed recessive log copy 'delivered · shown' claims device display visibility that an HTTP 201 from the Web Push service cannot prov… |
 | 2026-12-01 | `reject-d1-migration-unless-write-cap-hit` | rejected | data | note | done | Migrating state:rdu from KV to Cloudflare D1 is rejected at one user because it adds SQLite schema migrations and a new operational surface… |
+| 2026-12-01 | `return-trip-watch-and-fallback-ladder` | idea | architecture | important | accepted | Add an on-demand Custom Return Trip Watch (trip:rdu) that injects up to 2 targeted DEST->RDU return dates into the existing 28-request swee… |
 | 2026-12-01 | `sw-seen-receipt-breaks-if-query-token-removed` | correction | operations | blocking | accepted | Removing the ?token= fallback on /api/push/* (§16.8 item 4) will silently break the Service Worker's /api/push/seen canary receipt unless t… |
