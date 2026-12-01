@@ -9,14 +9,42 @@ debugging session.
 
 ## The format
 
+One block per idea. This is the shape `tools/ingest-response.mjs` parses, so it is the shape
+that survives: a filed block becomes a committed file with a stable id, quotable six months
+later without re-pasting the argument.
+
+```text
+=== SDOTWORKS-RESPONSE v1 ===
+### ID
+short-stable-slug
+### KIND
+correction
+### AREA
+collection
+### SEVERITY
+important
+### CONFIDENCE
+medium
+### INVARIANTS
+none
+### CLAIM
+<one sentence: what is wrong, or what should change>
+### EVIDENCE
+<why: a measurement, a file:line, a counter-example, or a rule of the platform>
+### CHANGE
+<the smallest edit that fixes it — file or doc, and what it becomes>
+### BREAKS
+<which invariant this touches, if any, or "none">
+### UNKNOWNS
+<what you could not verify from what you were given>
+=== END ===
 ```
-AREA:        <architecture | data | interface | collection | design | docs>
-CLAIM:       <one sentence: what is wrong, or what should change>
-EVIDENCE:    <why: a measurement, a file:line, a counter-example, or a rule of the platform>
-CHANGE:      <the smallest edit that fixes it — file or doc, and what it becomes>
-BREAKS:      <which invariant this touches, if any, or "none">
-UNKNOWNS:    <what you could not verify from what you were given>
-```
+
+`ID`, `KIND`, `AREA`, `CLAIM`, `EVIDENCE`, `CHANGE`, `BREAKS` and `UNKNOWNS` are required;
+`SEVERITY`, `CONFIDENCE`, `INVARIANTS` and `ASKS` are optional. `KIND` is `correction`, `idea`,
+`answer`, `question` or `rejected` — file the rejections too, since a ruled-out direction that
+is not written down comes back. Text under a heading runs until the next heading, so wrapped
+prose and sub-headings are safe.
 
 That is the whole protocol. `BREAKS: none` is a fine answer; it is also the answer most
 worth double-checking.
@@ -25,6 +53,10 @@ worth double-checking.
 
 | Field | Because |
 |---|---|
+| `ID` | Quoting an id replaces re-pasting an argument, so a follow-up starts where the last one stopped instead of at the beginning. |
+| `KIND` | `rejected` is the field's real value: it is what stops a direction the owner already ruled out from being proposed again in six weeks. |
+| `CONFIDENCE` | Separates "I am sure this is wrong" from "I am sure this matters". They get acted on differently. |
+| `ASKS` | Turns a correction into a next step. Without it the owner has to guess what you were missing. |
 | `AREA` | Routes the correction to the right reader instead of re-litigating the whole design. |
 | `CLAIM` | One sentence. A correction that needs a paragraph to state is usually two corrections; split it. |
 | `EVIDENCE` | The project's whole culture is "measured, not assumed". A change with no evidence gets deferred indefinitely — see `project/FAILURES.md`. |
@@ -48,21 +80,53 @@ worth double-checking.
 
 ## Worked example
 
+```text
+=== SDOTWORKS-RESPONSE v1 ===
+### ID
+recovery-gate-cannot-see-a-missing-run
+### KIND
+correction
+### AREA
+collection
+### SEVERITY
+important
+### CONFIDENCE
+medium
+### INVARIANTS
+I5
+### CLAIM
+The 40-minute recovery gate is dead code whenever GitHub drops the schedule event, so it
+cannot be the freshness fix it reads as.
+### EVIDENCE
+2026-11-11: recovery slots at 16:35, 16:50 and 17:05Z produced no run record at all while all
+three boards sat 6-9 hours stale. A gate evaluated inside a run cannot observe a run that does
+not exist.
+### CHANGE
+Already partially applied: the Worker Cron Trigger dispatches workflow_dispatch. The doc in
+project/AGENTS.md ("Hard limit of that design") says this; make project/PLAN.md stop implying
+the second cron entry is the fix.
+### BREAKS
+none - the gate stays as a second line of defence, it just stops being described as the
+primary one.
+### UNKNOWNS
+Whether the Cloudflare Cron Trigger is equally subject to coalescing; not measured. A
+15-minute Worker cron has not yet been observed dropping a tick.
+=== END ===
 ```
-AREA:        collection
-CLAIM:       The 40-minute recovery gate is dead code whenever GitHub drops the schedule
-             event, so it cannot be the freshness fix it reads as.
-EVIDENCE:    2026-11-11: recovery slots at 16:35, 16:50 and 17:05Z produced no run record
-             at all while all three boards sat 6-9 hours stale. A gate evaluated inside a
-             run cannot observe a run that does not exist.
-CHANGE:      Already partially applied: the Worker Cron Trigger dispatches workflow_dispatch.
-             The doc in project/AGENTS.md ("Hard limit of that design") says this; make
-             project/PLAN.md stop implying the second cron entry is the fix.
-BREAKS:      none - the gate stays as a second line of defence, it just stops being described
-             as the primary one.
-UNKNOWNS:    Whether the Cloudflare Cron Trigger is equally subject to coalescing; not
-             measured. A 15-minute Worker cron has not yet been observed dropping a tick.
+
+## Filing it
+
+The reviewer cannot reach this repository, so the owner carries the text:
+
+```sh
+# save the pasted reply first — inbox/_raw/ is git-ignored, so a stray secret stays local
+node tools/ingest-response.mjs inbox/_raw/2026-12-01.txt   # validate all, then write all
+node tools/ingest-response.mjs --list                     # what is still open
 ```
+
+Then set `status:` in the filed file's front matter to `accepted`, `rejected` or `done`, write
+the outcome under `## Resolution`, and run `--reindex`. Nothing in the reviewer's text is
+edited — the disagreement is part of the record. `inbox/README.md` has the long version.
 
 ## What happens to an unformatted correction
 

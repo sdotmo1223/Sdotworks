@@ -71,7 +71,8 @@ prove it is worth building. An idea that needs a card is not an answer.
 ## 6. Corrections
 
 Anything in this packet that is wrong, overstated, or missing. The owner would rather be
-corrected than agreed with. Format: `returning-corrections.md`.
+corrected than agreed with. Format: `returning-corrections.md` — or, to have it filed rather
+than just read, the block in `REVIEW-PACKET.md` §14.
 
 ---
 

@@ -22,6 +22,20 @@ Send those two, then ask your first question. Do not send the code yet — an ag
 read the invariants will ask for the *right* file; an agent that has read 200 KB of source
 first will guess.
 
+## The return path
+
+Tier 0 already ends with the protocol — §14 of the packet — so the reviewer can send blocks
+from their first reply. When one comes back:
+
+```sh
+node tools/ingest-response.mjs inbox/_raw/2026-12-01.txt   # validate + file; all-or-nothing
+node tools/ingest-response.mjs --list                      # what is open
+```
+
+Then commit `inbox/`. A filed response is what makes the next session cheap: quoting
+`recovery-gate-cannot-see-a-missing-run` replaces re-pasting the argument, and a `rejected`
+item stops the same idea being proposed again. See `inbox/README.md`.
+
 ## Tier 1 — paste when the conversation narrows to one area
 
 Send **one row per message**, not the column.
@@ -73,8 +87,9 @@ Three things no source file can convey, which is why they are prose:
 
 ## Keeping a conversation useful across sessions
 
-When you start a fresh thread with the review agent, paste **Tier 0 plus a three-line
-summary of what was already decided**, e.g.:
+When you start a fresh thread with the review agent, start with
+`node tools/ingest-response.mjs --list` so you know what is still open, then paste **Tier 0
+plus a three-line summary of what was already decided**, e.g.:
 
 ```
 Previously agreed: ship blend A first; coalesce the log in outbox.mjs; do not move to D1 yet.

@@ -21,6 +21,14 @@ The live deployment is protected by one long random bearer token in the path
 board exposed at a public token-free path. It is a single-user tool; that is the whole
 authorisation model, and `docs/architecture.md` §7 is honest about where it is thin.
 
+## The return channel
+
+`inbox/` accepts pasted text from the reviewer. `tools/ingest-response.mjs` has no network
+access, executes nothing it reads, and refuses blocks containing JWT-shaped, cookie-shaped or
+`*_TOKEN=`-shaped strings; it warns on long hex strings and `*.workers.dev` hostnames. That is a
+backstop, not a guarantee — an unfiled paste belongs in `inbox/_raw/`, which is git-ignored, and
+a filed response is public the moment it is committed. Read it before pushing it.
+
 ## Reporting
 
 This is a personal project with no bug bounty and no support commitment. If you believe
@@ -29,4 +37,4 @@ the code, which is welcome in review — open an issue that describes the class 
 **without** the exploit detail, and the owner will make contact.
 
 Review commentary on the *design* is not a security report and is wanted; see
-`docs/questions-for-review.md`.
+`docs/questions-for-review.md`. Send it in the `inbox/` block format so it survives.

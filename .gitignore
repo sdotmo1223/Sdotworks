@@ -10,6 +10,9 @@
 *.jks
 *.keystore
 
+# ----- review replies in transit (the filed copies in inbox/ are committed) -----
+inbox/_raw/
+
 # ----- local runtime state and captures -----
 state.json
 state.live.json

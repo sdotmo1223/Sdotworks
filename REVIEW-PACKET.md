@@ -13,7 +13,7 @@ Nothing here is simplified for presentation. Where something is a hack, it says 
 
 | If you have | Read |
 |---|---|
-| Only this file | Sections 1–12 give you the whole system. Section 13 lists what is wanted back. |
+| Only this file | Sections 1–12 give you the whole system. Section 13 lists what is wanted back. Section 14 is the format to send it back in. |
 | This file + `project/AGENTS.md` | You now have the invariants and the file-by-file map. That is the working set. |
 | This file + `project/README.md` | You now also have deploy mechanics and the full failure-state table. |
 | This file + the source | `docs/architecture.md` and `docs/data-and-contracts.md` will save you an hour of reading before the code. |
@@ -29,6 +29,11 @@ tool (27 suites, ~1,000 assertions, plus adversarial fuzzing). The ask is:
 
 Corrections are wanted and expected. `docs/returning-corrections.md` says how to send one
 back so it can be applied without breaking section 7.
+
+**Your reply goes into the repository, not only into the chat.** §14 is the format: one
+machine-readable block per idea. The owner files it with a single command, it keeps a stable
+id, and it is still readable in a later session with a different model — in your words, not a
+summary of them. A correction sent as prose is read once and dies with this window.
 
 ---
 
@@ -583,7 +588,103 @@ Ranked by value. Answer any subset; depth beats breadth.
 
 ---
 
-## 14. Glossary
+## 14. How your answer gets back into the repository
+
+You cannot open the repository, and the owner cannot reach you outside work hours. So the
+answer is not carried *to the owner* — it is carried *through* the owner *into the repository*,
+where it is filed, indexed, and still readable months later by a model that has never met you.
+
+Prose does not survive that trip. It gets paraphrased, then lost. **A block does.** Emit one
+block per idea, in exactly this shape, with the field names as headings:
+
+```text
+=== SDOTWORKS-RESPONSE v1 ===
+### ID
+recovery-gate-cannot-see-a-missing-run
+### KIND
+correction
+### AREA
+collection
+### SEVERITY
+important
+### CONFIDENCE
+medium
+### INVARIANTS
+I5
+### CLAIM
+The 40-minute recovery gate cannot observe the failure it exists to catch.
+### EVIDENCE
+The gate is evaluated inside a run. On 2026-11-11 recovery slots at 16:35, 16:50 and 17:05Z
+produced no run record at all while all three boards sat 6-9 hours stale.
+### CHANGE
+Treat the Worker Cron Trigger as the primary trigger in project/PLAN.md and describe the gate
+as a second line of defence; the code already does this, the doc does not.
+### BREAKS
+none — the gate stays, it just stops being described as primary.
+### UNKNOWNS
+Whether the Cloudflare Cron Trigger is equally subject to coalescing; not measured.
+### ASKS
+Any evidence from a paid tier, or from a different scheduler, that a 15-minute cron
+reliably delivers every tick.
+=== END ===
+```
+
+Text under a heading runs until the next heading, so wrapped lines and `### sub-headings` inside
+a field are safe. Field names are matched case-insensitively.
+
+### The fields
+
+| Field | Required | What it is |
+|---|---|---|
+| `ID` | yes | A stable, lower-case, hyphenated slug. It becomes the filename and the handle for every later reference to this idea. `recovery-gate-cannot-see-a-missing-run`, not `idea-3`. |
+| `KIND` | yes | `correction` (something is wrong), `idea` (something to build), `answer` (a reply to a numbered question in §13), `question` (you need information to continue), `rejected` (a direction you considered and ruled out). **File the rejections too** — they are the only thing that stops a ruled-out idea coming back. |
+| `AREA` | yes | `architecture`, `data`, `interface`, `collection`, `design`, `docs`, `operations`. Routes the item to the right reader without re-litigating the whole design. |
+| `SEVERITY` | no | `blocking`, `important`, `nice-to-have`, `note`. Defaults to `note`. |
+| `CONFIDENCE` | no | `high`, `medium`, `low` — how sure you are that the claim is right, not how sure you are that it matters. |
+| `INVARIANTS` | no | `none`, or a list like `I3, I7` from the nine in `project/AGENTS.md`. |
+| `CLAIM` | yes | One sentence. If it needs two, it is two blocks. |
+| `EVIDENCE` | yes | Why. A measurement, a `file:line` anchor, a counter-example, or a rule of the platform. The project's whole culture is "measured, not assumed"; a change with no evidence gets deferred indefinitely. |
+| `CHANGE` | yes | The smallest edit that fixes it — file or doc, and what it becomes. A fenced diff with the path above it is ideal. "This is suboptimal" cannot be applied. |
+| `BREAKS` | yes | Which invariant this touches, or `none`. `none` is a fine answer and the one most worth checking twice. |
+| `UNKNOWNS` | yes | Where your confidence stopped: what you could not verify from pasted text. **This is the most valuable field in the block** and the one most often skipped. |
+| `ASKS` | no | What you need from the owner to go further — a measurement, a log, a screenshot, a decision. |
+
+### What happens to it
+
+1. The owner saves the reply and runs `node tools/ingest-response.mjs <file>`. Validation is
+   all-or-nothing: if any block is malformed, nothing is written and every problem is reported
+   with a line number.
+2. Each block becomes `inbox/<filed-date>-<id>.md` plus a row in `inbox/INDEX.md` with
+   `status: open`. It is committed in the reviewer's words.
+3. The owner sets the status to `accepted`, `rejected` or `done` and writes the outcome under
+   `## Resolution`. The disagreement is kept.
+4. A later session starts with `node tools/ingest-response.mjs --list` and reads what is open.
+   If a paste ever quotes an id with a resolution attached, treat that item as settled and do
+   not reopen it.
+
+### Rules that make the block worth filing
+
+- **One idea per block.** A block that argues three things cannot be accepted or rejected
+  cleanly, and its status then means nothing.
+- **Follow up by id**, not by re-explaining. `ID: recovery-gate-cannot-see-a-missing-run —
+  still true on a paid tier?` is a whole follow-up that costs one line.
+- **Never restate this packet.** The file is the record of what is *new*. Restating it makes
+  the record unreadable and wastes the context that produced the idea.
+- **Never paste a secret, a cookie, a token, a key or the live hostname into a block.**
+  `inbox/` is a public repository. The filing tool rejects JWT-shaped and cookie-shaped strings
+  and warns on long hex and `*.workers.dev` hostnames, but it cannot catch everything.
+- **If the reply is only one line**, send this and nothing else: a single block with `KIND:
+  correction`, your `CLAIM`, and the `CHANGE` — the owner would rather have one filed
+  correction than five paragraphs that evaporate.
+
+### If you are answering the numbered questions
+
+One block per answer, `KIND: answer`, `ID` like `q4-unlabelled-claims`, and the question number
+in the `CLAIM`. That way a follow-up can ask about one answer instead of re-opening all ten.
+
+---
+
+## 15. Glossary
 
 | Term | Meaning |
 |---|---|

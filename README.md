@@ -4,12 +4,13 @@ A public working copy of one personal project — **GoWild RDU Board** — packa
 agent or engineer who cannot browse this repository can still understand it completely from
 pasted text.
 
-Two folders, one rule each:
+Three folders, one rule each:
 
 | Folder | What it is |
 |---|---|
 | `REVIEW-PACKET.md` and `docs/` | The reading layer. Intent, architecture, data contracts, design, operations, security posture, and the specific questions the owner wants answered. Written to be understood without the code. |
 | `project/` | The real project, copied verbatim from the working tree, with secrets and account identifiers removed. Nothing here was rewritten for presentation. |
+| `inbox/` | The return channel. The reviewer's replies, filed as committed records with stable ids and a status each — so an answer given at work still exists in a later session. |
 
 Start with **[`REVIEW-PACKET.md`](REVIEW-PACKET.md)**. It is self-contained: one paste is
 enough to give a reviewer the whole system.
@@ -17,7 +18,22 @@ enough to give a reviewer the whole system.
 If you are the reviewer: **[`docs/questions-for-review.md`](docs/questions-for-review.md)**
 is what the owner actually wants back, and
 **[`docs/returning-corrections.md`](docs/returning-corrections.md)** is the format that gets
-a change applied without breaking the invariants in `project/AGENTS.md`.
+a change applied without breaking the invariants in `project/AGENTS.md`. §14 of the packet is
+that same format, and it is the one that gets *filed* — see below.
+
+## Coming back the other way
+
+The reviewer works at a machine that cannot open this repository, so the repo is the middleman:
+a reply is pasted, filed, indexed and committed, and the next session reads it instead of
+re-reading a chat log.
+
+```sh
+node tools/ingest-response.mjs inbox/_raw/2026-12-01.txt   # every block, or nothing
+node tools/ingest-response.mjs --list                      # what is open
+```
+
+**[`inbox/README.md`](inbox/README.md)** is the protocol; **[`inbox/TEMPLATE.md`](inbox/TEMPLATE.md)**
+is the block the reviewer copies.
 
 ## Where everything is
 
@@ -33,6 +49,9 @@ a change applied without breaking the invariants in `project/AGENTS.md`.
 | `docs/questions-for-review.md` | The short form of what is wanted back. |
 | `docs/returning-corrections.md` | The format for sending a change back. |
 | `docs/file-index.md` | Every file in `project/` with line counts and a paste tier. |
+| `REVIEW-PACKET.md` §14 | The block format a reply must come back in to be filed. |
+| `inbox/README.md` | The return channel, end to end: paste → file → resolve → read in a later session. |
+| `tools/ingest-response.mjs` | Files a pasted reply into `inbox/`; validates every block and writes nothing if one is malformed. |
 
 ## The project in one paragraph
 
