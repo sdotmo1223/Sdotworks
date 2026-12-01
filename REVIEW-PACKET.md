@@ -17,7 +17,7 @@ Nothing here is simplified for presentation. Where something is a hack, it says 
 | This file + `project/AGENTS.md` | You now have the invariants and the file-by-file map. That is the working set. |
 | This file + `project/README.md` | You now also have deploy mechanics and the full failure-state table. |
 | This file + the source | `docs/architecture.md` and `docs/data-and-contracts.md` will save you an hour of reading before the code. |
-| This file, after round one | Read §16 before §13: it records which of the first review's findings survived checking against the code, and what changed because of them. §17 is the code appendix — excerpts with their reasoning left in. `docs/round-2-summary.md` is the round-two reply. |
+| This file, after round one | Read §16 before §13: it records which of the first review's findings survived checking against the code, and what changed because of them. §17 is the code appendix — excerpts with their reasoning left in. `docs/round-2-summary.md` is the round-two reply, and `docs/code-map.md` indexes the code itself. |
 
 **The ask is not "find bugs".** The code is tested to a degree that is unusual for a personal
 tool (27 suites, ~1,000 assertions, plus adversarial fuzzing). The ask is:
@@ -904,7 +904,8 @@ plus the two that settle the race and the log, and what each is for:
 | `project/src/render.js` | 295–330 (grouping), 528–545 (seats, leave-by) | findings 3, 4, 5, 9 |
 
 §17 carries the excerpts that settle most of this from the document alone. If a full file is
-needed, ask for one at a time; `render.js` alone is 2,137 lines.
+needed, ask for one at a time; `render.js` alone is 2,137 lines. `docs/code-map.md` says which
+file answers which question, and which of the bundled code packets is a pinned snapshot.
 
 ### 16.8 Still open in the code
 
