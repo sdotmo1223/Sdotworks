@@ -9,7 +9,9 @@ import {
   ROUTES,
   MAX_ALL_IN,
   PEAK_LABEL,
+  BLACKOUT_DATES,
   SHARD_SLOT_MS,
+  easternDate,
   routeShard,
   shardRoutes,
   departuresFinished,
@@ -26,6 +28,22 @@ function check(name, fn) {
     console.error(`FAIL  ${name}\n      ${err.message}`);
     process.exitCode = 1;
   }
+}
+
+// --- Date-relative fixtures -------------------------------------------------
+// buildBoard judges every departure against the real clock, so a date typed into a
+// fixture stops being bookable the day it passes and its date drops off the board
+// entirely. The failure then says nothing about the code under test. These derive
+// the day from the run instead, in Eastern time, because that is the zone the
+// Frontier dates are in.
+const aheadDate = (days) => easternDate(days);
+
+// The earliest blackout date the calendar still has ahead of today. A blackout in
+// the past is 'departed', which is a different and correct answer, so a fixture
+// pinned to one would assert the wrong thing.
+function nextBlackoutDate() {
+  const floor = easternDate(1);
+  return [...BLACKOUT_DATES].sort().find((d) => d >= floor) || null;
 }
 
 // --- GoWild fare mechanics (src/pricing.mjs) -------------------------------
@@ -176,12 +194,14 @@ check('filter drops >$50 and sorts nonstops first', () => {
 });
 
 check('blackout date renders Peak Day Charge, never blank', () => {
+  const date = nextBlackoutDate();
+  assert.ok(date, 'no blackout date ahead of today — extend BLACKOUT_DATES in src/routes.js');
   const state = {
     routeCount: 14,
     updatedAt: Date.now(),
     sweeps: [
-      { date: '2026-11-24', dest: 'MCO', ok: true, blocked: false, flights: [
-        { date: '2026-11-24', dest: 'MCO', city: 'Orlando', dep: '2026-11-24 13:28:00', arr: '2026-11-24 22:51:00', stops: '1 Stop DTW', nonstop: false, dur: '9 hrs 23 min', seats: 3, allin: 317.96, goWild: true },
+      { date, dest: 'MCO', ok: true, blocked: false, flights: [
+        { date, dest: 'MCO', city: 'Orlando', dep: `${date} 13:28:00`, arr: `${date} 22:51:00`, stops: '1 Stop DTW', nonstop: false, dur: '9 hrs 23 min', seats: 3, allin: 317.96, goWild: true },
       ] },
     ],
   };
@@ -252,11 +272,14 @@ check('route list is the verified 14', () => {
 });
 
 check('peak state quotes the real lowest fare, never a sentinel', () => {
+  // The price tell, not the calendar: a $317.96 GoWild seat is the signal here, so the
+  // day only has to be one that has not flown yet.
+  const date = aheadDate(4);
   const state = {
     routeCount: 14,
     updatedAt: Date.now(),
-    sweeps: [{ date: '2026-11-24', dest: 'MCO', ok: true, blocked: false, flights: [
-      { date: '2026-11-24', dest: 'MCO', city: 'Orlando', dep: '2026-11-24 13:28:00', arr: '2026-11-24 22:51:00', stops: '1 Stop DTW', nonstop: false, dur: '9 hrs 23 min', seats: 3, allin: 317.96, goWild: true },
+    sweeps: [{ date, dest: 'MCO', ok: true, blocked: false, flights: [
+      { date, dest: 'MCO', city: 'Orlando', dep: `${date} 13:28:00`, arr: `${date} 22:51:00`, stops: '1 Stop DTW', nonstop: false, dur: '9 hrs 23 min', seats: 3, allin: 317.96, goWild: true },
     ] }],
   };
   const view = buildBoard(state);

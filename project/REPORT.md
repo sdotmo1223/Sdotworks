@@ -58,10 +58,15 @@ table). The "32" figure is ABC11, **2019-05-01**; BUF is announced but not opera
 
 ## 4. Verification actually run
 
-`node test/acceptance.mjs` → **14/14 pass**, exit 0. Covers: sentinel normalization, string
-seats, blocked-vs-no-flights discrimination, `>$50` filtering, nonstop-first ordering,
-peak label, blocked banner, auth banner text, no-data state, 45-minute staleness, frequency
-denominators, route count.
+`node test/acceptance.mjs` → **25/25 pass**, exit 0 (re-run 2026-12-01; the suite has grown
+from the 14 checks first written). Covers: sentinel normalization, string seats,
+blocked-vs-no-flights discrimination, `>$50` filtering, nonstop-first ordering, peak label,
+blocked banner, auth banner text, no-data state, staleness, frequency denominators, route
+count, sold-out rendering, folded long connections, GoWild fare mechanics, and the
+28-request shard split. Staleness is 180 minutes — three measured median gaps — not the
+45 first assumed. The two peak fixtures take their day from the clock (the next calendar
+blackout, and four days out for the price tell) rather than a typed date, because a
+fixture dated in the past is judged *departed* and drops off the board.
 
 Two real defects were found by self-review, not by the first test run, and were fixed with
 regression checks added:
