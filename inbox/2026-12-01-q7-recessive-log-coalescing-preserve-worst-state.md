@@ -6,7 +6,7 @@ area: design
 severity: nice-to-have
 confidence: high
 invariants: I1
-status: open
+status: rejected
 claim: "Q7: Group the recessive log by (dest, kind, date) rather than (dest, kind, state) so a failing delivery and an earlier success for the same…"
 source: pasted review response
 ---
@@ -43,4 +43,8 @@ none
 
 ## Resolution
 
-_Not resolved yet._
+Withdrawn by the reviewer's own round-two answer (`r2-q7-keep-state-in-key-pin-failures`):
+dropping `state` from the key would hide an earlier success behind a worst-state summary, and
+would need a compound label the closed vocabulary test forbids. The useful half survives as a
+**sort** — `dead > retrying > expired > delivered` within each day — with the grouping key
+unchanged. Tracked against `r2-q7`, not this item.

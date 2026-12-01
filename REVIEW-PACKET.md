@@ -911,21 +911,30 @@ file answers which question, and which of the bundled code packets is a pinned s
 
 Not done in this copy, in the order they are worth doing:
 
-1. **`ack` on the log entry** — join the receipt by event key (three small edits, sketched in
-   §17.7), or delete the `shown` branch and let the canary carry confirmation.
+1. **`ack` on the log entry** — decided: delete the `shown` branch and let the canary carry
+   device confirmation, but keep the qualifier (`delivered · unconfirmed`) instead of printing a
+   bare `delivered`, which is the claim §6.3 forbids. Two tests and three fixtures assert the
+   old string: `docs/round-3-summary.md`.
 2. **`0 GoWild left`** instead of `sold out` — renderer, Android skin, fixtures, tests.
 3. **"leave by" label** — `−120m: 05:10` or a user-set buffer, instead of an imperative.
 4. **Query-token removal** — after the docs use the header everywhere, delete the
-   `searchParams.get('token')` fallbacks; the deprecation header is already in place.
+   `searchParams.get('token')` fallbacks; the deprecation header is already in place. **Blocked
+   on the service worker**: its receipt URL is the only credential it holds, so `/api/push/seen`
+   must keep the query form (or carry the token as its own payload field) before the rest goes.
 5. **Schema canary** — the 3-sweep field-presence warning from 16.4.
 6. **Split the watch record** — settings and observation in separate keys, which removes the
    phone-vs-ingest overwrite without a database.
 7. **`AGENTS.md` I4** — 14 → 28, or the budget back to 14. One of the two.
-8. **`isDegraded` accepts a dispatch as recovery** — `src/health.mjs` returns not-degraded when
-   `dispatch:last` is recent, so a dispatch whose run never starts silences the health tier.
-   The module's header says the opposite; `test/health.mjs` enshrines the behaviour ("a recent
-   dispatch is enough"). So this is an intent decision, not a live defect: either the comment
-   changes, or degraded requires a successful run after the dispatch.
+8. **`isDegraded` accepts a dispatch as recovery** — decided: keep a 15-minute grace window
+   anchored on the first unanswered dispatch. This requires migrating `dispatch:last` from a
+   bare timestamp to an object, and updating both `Number()` readers and `test/dispatch.mjs` —
+   see `docs/round-3-summary.md` for why the migration is the risky part.
+9. **Sort log groups by severity** — `dead > retrying > expired > delivered` inside each day;
+   the grouping key stays `day|dest|kind|state`.
+10. **Banner stack** — a full-width `.banner-stack` under the one-line masthead in B · Thumb,
+    rather than wrapping banners into the masthead.
+11. **`gone` cause** — one event, three causes (`above $50`, `no GoWild seats`, `no flights`).
+    Requires `state.sweeps`-derived fields in `observe()`, which sees only filtered rows today.
 
 ---
 

@@ -6,7 +6,7 @@ area: design
 severity: important
 confidence: medium
 invariants: unspecified
-status: open
+status: done
 claim: "Q6: Ship B · Thumb directly after server-side log coalescing, skipping A · Deck so you do not build and then discard a top-spine navigation…"
 source: pasted review response
 ---
@@ -43,4 +43,7 @@ A 412 px screenshot of B · Thumb with two stacked failure banners active.
 
 ## Resolution
 
-_Not resolved yet._
+Answered in round two by `r2-b-thumb-banners-below-one-line-masthead`: skip A · Deck, ship B ·
+Thumb, and solve the two-banner case with a full-width stack under the masthead rather than
+wrapping inside it. §16.5 already noted that the coalescing this block wanted to sequence first
+shipped on 2026-11-13, so the rollout order is simply B · Thumb, then C whenever it is wanted.
