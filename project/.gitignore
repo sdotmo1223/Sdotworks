@@ -1,0 +1,45 @@
+# Secrets — never commit. The Frontier session cookie lives here and nowhere else.
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+
+# Wrangler / build artifacts
+.wrangler/
+node_modules/
+dist/
+*.log
+
+# Local capture artifacts (real swept fares, rendered preview)
+.sweep/
+board.html
+state.json
+collector/last-state.json
+.dry/
+
+# App-managed directories and local thread data
+.freebuff/
+threads/
+
+# local board token; never commit (it is the /s/<TOKEN> path)
+.board-token
+# GitHub Actions:write token for the stale-board dispatch receiver
+.dispatch-token
+board.live.html
+.verify.log
+
+# rendered previews and scratch screenshots: ignore the class, not one name at a time
+# (`lga-board.png` was tracked before this rule, so it stays tracked until untracked)
+/*.png
+
+# dispatched agent specs and reports
+.agents/
+
+# android agent harness scratch: crash-safety pointer and probe cache, not evidence
+# (retained evidence lives in docs/android-agent/evidence/)
+android/agent/.runs/
+
+# local scratch artifacts (not produced or owned by this repo)
+/rdu.html
+/rdu-chart.png
+/godmod3-local/

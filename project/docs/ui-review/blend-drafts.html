@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoWild — blended drafts</title>
+<style>
+  :root {
+    --ink:#0a0a09; --ink-2:#111110; --ink-3:#191917;
+    --bone:#f4f0e5; --bone-2:#c9c3b6; --dim:#8d877a; --faint:#5d5950;
+    --rule:#26241f; --rule-2:#3a362f;
+    --acid:#d9f24d; --warn:#f0ad3c; --bad:#ff5c3d;
+    --sans:"Helvetica Neue",Helvetica,Arial,"Segoe UI",system-ui,sans-serif;
+    --display:"Arial Narrow","Helvetica Neue",Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono","Cascadia Mono","Segoe UI Mono",Menlo,Consolas,monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:26px 24px 40px; background:#141312; color:#b9b3a6;
+         font:13px/1.45 var(--sans); }
+  h1.sheet { margin:0 0 4px; font:700 18px/1.2 var(--mono); letter-spacing:.16em;
+             text-transform:uppercase; color:#e8e3d6; }
+  p.sheet { margin:0 0 26px; max-width:900px; font-size:12px; color:#8a8478; }
+  .row { display:flex; gap:26px; align-items:flex-start; flex-wrap:wrap; }
+  .frame { width:412px; flex:none; }
+  .cap { margin:0 0 8px; font:600 10px/1.5 var(--mono); letter-spacing:.14em;
+         text-transform:uppercase; color:#cfc9bb; }
+  .cap em { display:block; margin-top:3px; font:400 10px/1.5 var(--mono);
+            letter-spacing:.02em; text-transform:none; color:#7d776b; }
+  .phone { background:var(--ink); color:var(--bone); border:1px solid #2c2a25;
+           box-shadow:0 10px 30px rgba(0,0,0,.45); overflow:hidden; }
+
+  /* ---- shared page furniture (both frames) -------------------------------- */
+  .mast { padding:14px 14px 10px; border-bottom:1px solid var(--rule-2); }
+  .kick { display:flex; justify-content:space-between; align-items:center; gap:10px;
+          font-family:var(--mono); font-size:8.5px; letter-spacing:.18em;
+          text-transform:uppercase; color:var(--dim); }
+  .kick i { display:inline-block; width:5px; height:5px; background:var(--acid); margin-right:6px; }
+  .kick .st { color:var(--dim); }
+  h2.brand { margin:9px 0 0; font-family:var(--display); font-weight:700;
+             font-size:40px; line-height:.82; letter-spacing:-.025em;
+             text-transform:uppercase; color:var(--bone); display:flex; align-items:center; gap:9px; }
+  h2.brand .bar { width:2px; height:.62em; background:var(--rule-2); }
+  h2.brand .g { color:var(--acid); }
+  .strap { margin-top:8px; display:flex; gap:0; font-family:var(--mono); font-size:8px;
+           letter-spacing:.14em; text-transform:uppercase; color:var(--bone-2); }
+  .strap span + span { border-left:1px solid var(--rule-2); margin-left:9px; padding-left:9px; }
+
+  .deaf { margin:10px 14px 0; padding:9px 11px; border-left:3px solid var(--bad);
+          background:rgba(255,92,61,.06); }
+  .deaf p { margin:0; font-family:var(--mono); font-size:10px; color:var(--bad); }
+  .deaf .acts { margin-top:7px; display:flex; gap:12px; }
+
+  .act { border:0; background:none; padding:0 0 2px; border-bottom:1px solid var(--rule-2);
+         font-family:var(--mono); font-size:8px; font-weight:600; letter-spacing:.14em;
+         text-transform:uppercase; color:var(--dim); cursor:pointer; }
+  .act.on { color:var(--acid); border-color:var(--acid); }
+
+  .doors { display:grid; grid-template-columns:1.4fr 1fr 1fr; border-bottom:1px solid var(--rule-2); }
+  .door { padding:11px 12px; text-align:center; border-left:1px solid var(--rule);
+          font-family:var(--mono); font-size:9px; letter-spacing:.16em;
+          text-transform:uppercase; color:var(--dim); text-decoration:none; display:block; }
+  .door:first-child { border-left:0; }
+  .door b { color:var(--bone); font-size:11px; letter-spacing:.04em; }
+  .door.now { color:var(--acid); box-shadow:inset 0 -2px 0 var(--acid); }
+  .door.now b { color:var(--acid); }
+
+  .best { margin:12px 14px 0; border:1px solid var(--rule-2); background:var(--ink-2); }
+  .best .top { display:flex; justify-content:space-between; align-items:baseline;
+               padding:8px 11px 0; font-family:var(--mono); font-size:8px;
+               letter-spacing:.22em; text-transform:uppercase; color:var(--acid); }
+  .best .top .d { color:var(--faint); letter-spacing:.08em; }
+  .flat { display:flex; align-items:baseline; justify-content:space-between; gap:10px;
+          padding:9px 11px; }
+  .flat .t { font-family:var(--mono); font-size:12px; color:var(--bone); }
+  .flat .to { font-family:var(--display); font-weight:700; font-size:17px;
+              text-transform:uppercase; letter-spacing:.005em; color:var(--bone); }
+  .flat .to b { font-family:var(--mono); font-size:9px; color:var(--acid); letter-spacing:.1em;
+                margin-left:6px; }
+  .flat .amt { font-family:var(--mono); font-size:19px; font-weight:600;
+               letter-spacing:-.04em; color:var(--acid); text-align:right; }
+  .flat .amt small { display:block; margin-top:2px; font-size:7.5px; letter-spacing:.14em;
+                     text-transform:uppercase; color:var(--faint); font-weight:400; }
+  .sub2 { padding:0 11px 8px; font-family:var(--mono); font-size:9.5px; color:var(--dim); }
+  .sub2 .tight { color:var(--warn); }
+  .ruleline { margin:0; padding:7px 11px; border-top:1px solid var(--rule);
+              font-family:var(--mono); font-size:8.5px; color:var(--faint); }
+  .ruleline.bad { color:var(--bad); }
+
+  .chips { display:flex; gap:6px; padding:10px 14px; overflow:hidden;
+           border-bottom:1px solid var(--rule-2); }
+  .chip { flex:none; padding:5px 9px; border:1px solid var(--rule-2);
+          font-family:var(--mono); font-size:8.5px; letter-spacing:.06em;
+          text-transform:uppercase; color:var(--dim); }
+  .chip b { color:var(--bone); font-weight:600; }
+  .chip.on { border-color:var(--acid); color:var(--acid); }
+  .chip.on b { color:var(--acid); }
+
+  .day { padding:0 14px; }
+  .dh { display:flex; justify-content:space-between; align-items:baseline; gap:10px;
+        padding:12px 0 7px; border-bottom:1px solid var(--rule); }
+  .dh h3 { margin:0; font-family:var(--display); font-weight:700; font-size:20px;
+           letter-spacing:-.01em; text-transform:uppercase; color:var(--bone); }
+  .dh .meta { font-family:var(--mono); font-size:8px; letter-spacing:.1em;
+              text-transform:uppercase; color:var(--dim); }
+  .r { display:grid; grid-template-columns:56px minmax(0,1fr) auto; column-gap:10px;
+       padding:9px 0; border-bottom:1px solid var(--rule); }
+  .r .dep { font-family:var(--mono); font-size:11.5px; color:var(--bone); white-space:nowrap; }
+  .r .dest { font-family:var(--display); font-weight:700; font-size:15px;
+             text-transform:uppercase; color:var(--bone); }
+  .r .dest b { font-family:var(--mono); font-size:8.5px; letter-spacing:.1em;
+               color:var(--acid); margin-left:5px; }
+  .r .meta { margin-top:3px; display:flex; flex-wrap:wrap; gap:3px 8px;
+             font-family:var(--mono); font-size:9px; color:var(--dim); }
+  .r .meta .tag { border:1px solid rgba(217,242,77,.45); color:var(--acid);
+                  padding:1px 4px; font-size:7.5px; letter-spacing:.1em; }
+  .r .meta .sold { color:var(--bad); }
+  .r .acts2 { margin-top:6px; display:flex; gap:12px; }
+  .r .fare { text-align:right; }
+  .r .fare .amt { font-family:var(--mono); font-size:16px; font-weight:600;
+                  letter-spacing:-.04em; color:var(--acid); }
+  .r .fare .unit { display:block; font-family:var(--mono); font-size:7px;
+                   letter-spacing:.12em; text-transform:uppercase; color:var(--faint); }
+
+  .log { margin:0 14px; border-top:1px solid var(--rule-2); padding:10px 0 4px; }
+  .log .h { display:flex; justify-content:space-between; align-items:baseline; }
+  .log .h h4 { margin:0; font-family:var(--display); font-weight:700; font-size:16px;
+               text-transform:uppercase; color:var(--bone); }
+  .log .h .n { font-family:var(--mono); font-size:8.5px; letter-spacing:.14em;
+               text-transform:uppercase; color:var(--dim); }
+  .log .h a { font-family:var(--mono); font-size:8px; letter-spacing:.12em;
+              text-transform:uppercase; color:var(--faint); text-decoration:none; }
+  .ev { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:10px;
+        padding:6px 0; border-top:1px solid var(--rule); font-family:var(--mono);
+        font-size:9px; color:var(--faint); }
+  .ev:first-of-type { border-top:0; }
+  .ev .l { color:var(--bone-2); }
+  .ev .l b { color:var(--bone); letter-spacing:.08em; }
+  .ev .l .k { color:var(--acid); }
+  .ev .l .k.dead { color:var(--bad); }
+  .ev .l .k.warn { color:var(--warn); }
+  .ev .l em { font-style:normal; color:var(--dim); }
+  .ev .st { text-align:right; letter-spacing:.1em; text-transform:uppercase;
+            font-size:8px; color:var(--acid); }
+  .ev .st.warn { color:var(--warn); }
+  .ev .st.bad { color:var(--bad); }
+  .ev .why { grid-column:1 / -1; margin-top:2px; color:var(--faint); font-size:8px; }
+  .log .foot { padding:8px 0 2px; font-family:var(--mono); font-size:8px; color:var(--faint); }
+
+  .notes { padding:12px 14px 6px; border-top:1px solid var(--rule-2); }
+  .notes p { margin:0; font-family:var(--mono); font-size:8.5px; line-height:1.7; color:var(--faint); }
+  .notes p b { color:var(--bone-2); }
+
+  .dock { display:grid; grid-template-columns:repeat(3,1fr); border-top:1px solid var(--rule-2);
+          background:#0c0c0b; }
+  .dock a { padding:9px 0 10px; text-align:center; text-decoration:none;
+            font-family:var(--mono); font-size:8px; letter-spacing:.14em;
+            text-transform:uppercase; color:var(--faint); }
+  .dock a b { display:block; font-size:11px; letter-spacing:.02em; color:var(--dim); margin-bottom:2px; }
+  .dock a.now { color:var(--acid); }
+  .dock a.now b { color:var(--acid); }
+  .pad { height:8px; }
+
+  /* ---- frame A: deck ------------------------------------------------------ */
+  /* ---- frame B: thumb (one-line masthead, dock, no cards) ------------------ */
+  .b .mast { padding:12px 14px 9px; display:flex; align-items:baseline; justify-content:space-between; }
+  .b h2.brand { margin:0; font-size:24px; }
+  .b .strap { display:none; }
+  .b .kick { order:3; }
+  .b .best { margin:10px 14px 0; border:0; border-top:1px solid var(--rule-2);
+             border-bottom:1px solid var(--rule-2); background:none; }
+  .b .best .top { padding:8px 0 0; }
+  .b .flat { padding:7px 0; }
+  .b .flat .to { font-size:19px; }
+  .b .flat .amt { font-size:22px; }
+  .b .sub2 { padding:0 0 9px; }
+  .b .ruleline { padding:8px 0; }
+  .b .chips { border-bottom:0; padding:9px 14px 4px; }
+  .b .day { padding:0 14px; }
+  .b .r { padding:11px 0; grid-template-columns:64px minmax(0,1fr) auto; }
+  .b .r .dep { font-size:12px; }
+  .b .r .dest { font-size:16px; }
+  .b .log { margin:0; padding:10px 14px 8px; border-top:1px solid var(--rule-2); background:var(--ink-2); }
+
+  /* ---- frame C: ledger (no boxes, hairlines, one column of prose) ---------- */
+  .c .mast { padding:14px 16px 8px; border-bottom:2px solid var(--bone); }
+  .c h2.brand { font-size:34px; }
+  .c .doors { grid-template-columns:1fr 1fr 1fr; border-bottom:1px solid var(--rule); }
+  .c .door { border-left:0; padding:9px 0; }
+  .c .door.now { box-shadow:none; border-bottom:1px solid var(--acid); }
+  .c .best { margin:0 16px; border:0; border-bottom:1px solid var(--rule-2); background:none; }
+  .c .best .top { padding:12px 0 0; color:var(--dim); }
+  .c .flat { padding:6px 0 10px; }
+  .c .flat .to { font-family:var(--display); font-size:22px; }
+  .c .flat .amt { font-size:26px; }
+  .c .sub2 { padding:0 0 10px; font-size:9.5px; }
+  .c .sub2 span { white-space:nowrap; }
+  .c .ruleline { padding:8px 0; border-top:1px solid var(--rule); }
+  .c .chips { padding:10px 16px; border-bottom:1px solid var(--rule); }
+  .c .day { padding:0 16px; }
+  .c .dh { padding:16px 0 8px; border-bottom:1px solid var(--bone); }
+  .c .dh h3 { font-size:22px; }
+  .c .r { padding:12px 0; border-bottom:1px solid var(--rule); }
+  .c .r .dest { font-size:16px; }
+  .c .r .fare .amt { font-size:17px; }
+  .c .log { margin:0 16px; border-top:2px solid var(--bone); padding:14px 0 6px; }
+  .c .log .h h4 { font-size:20px; }
+  .c .ev { padding:8px 0; border-top:1px solid var(--rule); }
+  .c .notes { margin:0 16px; padding:12px 0; border-top:1px solid var(--rule); }
+</style>
+</head>
+<body>
+
+<h1 class="sheet">GoWild — three blended drafts</h1>
+<p class="sheet">Their proposals, rebuilt on this board's ink. Every draft keeps one document (doors are anchors, not hidden panels), the best-move answer above the fold, the per-row evidence, and the honest empty/failure states. Only the log is coalesced, and that is a data change shown here, not a CSS change.</p>
+
+<div class="row">
+
+  <!-- ======================================================= A — DECK ==== -->
+  <div class="frame">
+    <p class="cap">A · Deck<em>Their segmented control, kept as doors. Board is still the document; nothing is hidden behind a tab.</em></p>
+    <div class="phone">
+      <div class="mast">
+        <div class="kick"><span><i></i>Frontier GoWild</span><span class="st">updated 6 min ago</span></div>
+        <h2 class="brand"><span>RDU</span><span class="bar"></span><span class="g">GoWild</span></h2>
+        <div class="strap"><span>Est. all-in ≤ $50.00</span><span>14 routes</span><span>Read-only</span></div>
+      </div>
+
+      <div class="deaf">
+        <p>No device enrolled — nothing can notify you.</p>
+        <div class="acts"><button class="act on">Enable app notifications</button><button class="act">Check now</button></div>
+      </div>
+
+      <nav class="doors">
+        <a class="door now" href="#rows"><b>Board</b> · 38</a>
+        <a class="door" href="#log"><b>Log</b> · 4</a>
+        <a class="door" href="#notes"><b>Notes</b></a>
+      </nav>
+
+      <section class="best">
+        <div class="top"><span>Best move</span><span class="d">Fri, Nov 13</span></div>
+        <div class="flat">
+          <div>
+            <div class="t">10:12 AM</div>
+            <div class="to">Detroit <b>DTW</b></div>
+          </div>
+          <div class="amt">$15.41<small>est. all-in</small></div>
+        </div>
+        <div class="sub2">12:07 PM · 1h 55m · NONSTOP · 3 seats left · <span class="tight">leave by 8:12 AM</span></div>
+        <p class="ruleline">all 14 routes checked within the hour</p>
+      </section>
+
+      <div class="chips">
+        <span class="chip on">All <b>38</b></span>
+        <span class="chip">Today <b>4</b></span>
+        <span class="chip">Tomorrow <b>9</b></span>
+        <span class="chip">Sun 15 <b>2</b></span>
+        <span class="chip">Mon 16 <b>1</b></span>
+      </div>
+
+      <div class="day">
+        <div class="dh"><h3>Fri, Nov 13</h3><span class="meta">Today · 4 options · from $15.41</span></div>
+        <div class="r">
+          <div class="dep">10:12 AM</div>
+          <div>
+            <div class="dest">Detroit <b>DTW</b></div>
+            <div class="meta"><span>arr 12:07 PM</span><span>1h 55m</span><span class="tag">NONSTOP</span><span>3 seats</span></div>
+            <div class="acts2"><button class="act">Watch</button><button class="act">Pin</button><button class="act">Calendar</button></div>
+          </div>
+          <div class="fare"><span class="amt">$15.41</span><span class="unit">est. all-in</span></div>
+        </div>
+        <div class="r">
+          <div class="dep">4:40 PM</div>
+          <div>
+            <div class="dest">Orlando <b>MCO</b></div>
+            <div class="meta"><span>arr 6:58 PM</span><span>2h 18m</span><span class="tag">NONSTOP</span><span class="sold">sold out</span></div>
+            <div class="acts2"><button class="act">Watch</button><button class="act">Pin</button><button class="act">Calendar</button></div>
+          </div>
+          <div class="fare"><span class="amt">$25.21</span><span class="unit">est. all-in</span></div>
+        </div>
+      </div>
+
+      <div class="log" id="log">
+        <div class="h"><h4>Log</h4><span class="n">4 today · 1 retrying</span><a href="#log">open</a></div>
+        <div class="ev">
+          <span class="l"><b>DTW</b> <span class="k">seats opened</span> <em>4× today</em> <em>· last 15:02</em></span>
+          <span class="st">delivered · shown</span>
+        </div>
+        <div class="ev">
+          <span class="l"><b>MCO</b> <span class="k warn">cheaper</span> <em>1× today · 12:18</em></span>
+          <span class="st warn">retrying</span>
+          <span class="why">push: HTTP 429 — held, next attempt 12:26</span>
+        </div>
+        <div class="ev">
+          <span class="l"><b>ATL</b> <span class="k dead">departing soon</span> <em>1× today · 10:17</em></span>
+          <span class="st bad">dead</span>
+          <span class="why">push: HTTP 410 — the watch is still armed; this event will not be retried</span>
+        </div>
+      </div>
+
+      <div class="notes" id="notes">
+        <p><b>Prices are estimated all-in.</b> Frontier returns one fare with no fee breakdown. Showing ≤ $50.00 · 14 routes · Peak Day Charge $79+ on blackout dates. Read-only.</p>
+      </div>
+      <div class="pad"></div>
+    </div>
+  </div>
+
+  <!-- ====================================================== B — THUMB ==== -->
+  <div class="frame">
+    <p class="cap">B · Thumb<em>Their bottom dock and date scroller on our ink. The masthead gives up half its height; the dock is reachable one-handed.</em></p>
+    <div class="phone b">
+      <div class="mast">
+        <h2 class="brand"><span>RDU</span><span class="bar"></span><span class="g">GoWild</span></h2>
+        <div class="kick"><span><i></i>14 routes</span><span class="st">updated 6 min ago</span></div>
+      </div>
+
+      <section class="best">
+        <div class="top"><span>Best move · 38 departures</span><span class="d">Fri, Nov 13</span></div>
+        <div class="flat">
+          <div>
+            <div class="t">10:12 AM → 12:07 PM</div>
+            <div class="to">Detroit <b>DTW</b></div>
+          </div>
+          <div class="amt">$15.41<small>est. all-in</small></div>
+        </div>
+        <div class="sub2">1h 55m · NONSTOP · 3 seats left · <span class="tight">leave by 8:12 AM</span></div>
+        <p class="ruleline bad">the last full check failed — treat every fare here as thin</p>
+      </section>
+
+      <div class="chips">
+        <span class="chip on">All <b>38</b></span>
+        <span class="chip">Today <b>4</b></span>
+        <span class="chip">Tomorrow <b>9</b></span>
+        <span class="chip">Sun 15 <b>2</b></span>
+      </div>
+
+      <div class="day">
+        <div class="dh"><h3>Today</h3><span class="meta">4 options</span></div>
+        <div class="r">
+          <div class="dep">10:12 AM</div>
+          <div>
+            <div class="dest">Detroit <b>DTW</b></div>
+            <div class="meta"><span>arr 12:07 PM</span><span>1h 55m</span><span class="tag">NONSTOP</span><span>3 seats</span></div>
+            <div class="acts2"><button class="act">Watch</button><button class="act">Pin</button><button class="act">Search ↗</button></div>
+          </div>
+          <div class="fare"><span class="amt">$15.41</span><span class="unit">checked ≤ 12m</span></div>
+        </div>
+        <div class="r">
+          <div class="dep">2:05 PM</div>
+          <div>
+            <div class="dest">Tampa <b>TPA</b></div>
+            <div class="meta"><span>arr 4:12 PM</span><span>2h 07m</span><span class="tag">NONSTOP</span><span>1 seat</span></div>
+            <div class="acts2"><button class="act">Watch</button><button class="act">Pin</button><button class="act">Search ↗</button></div>
+          </div>
+          <div class="fare"><span class="amt">$19.06</span><span class="unit">checked ≤ 12m</span></div>
+        </div>
+      </div>
+
+      <div class="log">
+        <div class="h"><h4>Log</h4><span class="n">4 today · 1 retrying</span><a href="#log">all</a></div>
+        <div class="ev">
+          <span class="l"><b>DTW</b> <span class="k">seats opened</span> <em>4× today</em></span>
+          <span class="st">shown</span>
+        </div>
+        <div class="ev">
+          <span class="l"><b>MCO</b> <span class="k warn">cheaper</span> <em>12:18</em></span>
+          <span class="st warn">retrying</span>
+        </div>
+      </div>
+
+      <nav class="dock">
+        <a class="now" href="#rows"><b>Board</b>38</a>
+        <a href="#log"><b>Log</b>4</a>
+        <a href="#notes"><b>Notes</b>5</a>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ===================================================== C — LEDGER ==== -->
+  <div class="frame">
+    <p class="cap">C · Ledger<em>Their editorial calm: boxes become hairlines, one body size, and the log reads as a ledger instead of a list.</em></p>
+    <div class="phone c">
+      <div class="mast">
+        <div class="kick"><span><i></i>Frontier GoWild</span><span class="st">updated 6 min ago</span></div>
+        <h2 class="brand"><span>RDU</span><span class="bar"></span><span class="g">GoWild</span></h2>
+      </div>
+
+      <nav class="doors">
+        <a class="door now" href="#rows">Board</a>
+        <a class="door" href="#log">Log · 4</a>
+        <a class="door" href="#notes">Notes</a>
+      </nav>
+
+      <section class="best">
+        <div class="top"><span>Best move</span><span class="d">Fri, Nov 13 · 10:12 AM</span></div>
+        <div class="flat">
+          <div class="to">Detroit <b>DTW</b></div>
+          <div class="amt">$15.41</div>
+        </div>
+        <div class="sub2">arr 12:07 PM · 1h 55m · NONSTOP · 3 seats left · <span class="tight">leave by 8:12 AM</span></div>
+        <p class="ruleline">all 14 routes checked within the hour</p>
+      </section>
+
+      <div class="chips">
+        <span class="chip on">All <b>38</b></span>
+        <span class="chip">Today <b>4</b></span>
+        <span class="chip">Tomorrow <b>9</b></span>
+        <span class="chip">Sun 15 <b>2</b></span>
+      </div>
+
+      <div class="day">
+        <div class="dh"><h3>Fri, Nov 13</h3><span class="meta">Today · 4 options · from $15.41</span></div>
+        <div class="r">
+          <div class="dep">10:12 AM</div>
+          <div>
+            <div class="dest">Detroit <b>DTW</b></div>
+            <div class="meta"><span>arr 12:07 PM</span><span>1h 55m</span><span class="tag">NONSTOP</span><span>3 seats</span></div>
+            <div class="acts2"><button class="act">Watch</button><button class="act">Pin</button><button class="act">Calendar</button></div>
+          </div>
+          <div class="fare"><span class="amt">$15.41</span><span class="unit">est. all-in</span></div>
+        </div>
+        <div class="r">
+          <div class="dep">4:40 PM</div>
+          <div>
+            <div class="dest">Orlando <b>MCO</b></div>
+            <div class="meta"><span>arr 6:58 PM</span><span>2h 18m</span><span class="tag">NONSTOP</span><span class="sold">sold out</span></div>
+            <div class="acts2"><button class="act">Watch</button><button class="act">Pin</button><button class="act">Calendar</button></div>
+          </div>
+          <div class="fare"><span class="amt">$25.21</span><span class="unit">est. all-in</span></div>
+        </div>
+      </div>
+
+      <div class="log" id="log">
+        <div class="h"><h4>Log</h4><span class="n">4 today</span></div>
+        <div class="ev">
+          <span class="l"><b>DTW</b> <span class="k">seats opened</span> <em>4× today · last 15:02</em></span>
+          <span class="st">delivered · shown</span>
+        </div>
+        <div class="ev">
+          <span class="l"><b>MCO</b> <span class="k warn">cheaper</span> <em>12:18</em></span>
+          <span class="st warn">retrying</span>
+        </div>
+        <div class="ev">
+          <span class="l"><b>ATL</b> <span class="k dead">departing soon</span> <em>10:17</em></span>
+          <span class="st bad">dead</span>
+        </div>
+      </div>
+
+      <div class="notes" id="notes">
+        <p><b>Liner notes.</b> Weekly schedule, bookability, when seats appear, how the GoWild fare behaves, weekday opening history. Prices are estimated all-in: Frontier returns a single fare with no separate tax or fee breakdown, so the total cannot be independently verified.</p>
+      </div>
+      <div class="pad"></div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

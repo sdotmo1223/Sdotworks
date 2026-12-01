@@ -1,0 +1,31 @@
+# ----- secrets: these must never be committed, in any repo, ever -----
+.dev.vars
+.dev.vars.*
+.board-token
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+
+# ----- local runtime state and captures -----
+state.json
+state.live.json
+.sweep/
+.dry/
+node_modules/
+.wrangler/
+
+# ----- android build output -----
+android/build/
+android/.gradle/
+android/agent/.runs/
+*.apk
+*.aab
+
+# ----- editor / OS noise -----
+.DS_Store
+Thumbs.db
+*.log
