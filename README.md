@@ -49,6 +49,12 @@ is the block the reviewer copies.
 | `docs/questions-for-review.md` | The short form of what is wanted back. |
 | `docs/returning-corrections.md` | The format for sending a change back. |
 | `docs/file-index.md` | Every file in `project/` with line counts and a paste tier. |
+| `docs/code-map.md` | Which file in `project/` answers which question, with a send order and the pinned-snapshot warning. |
+| `REVIEW-PACKET.md` §16 | Round one: which findings survived checking against the code, and what changed because of them. |
+| `REVIEW-PACKET.md` §17 | Code appendix: six excerpts with the reasoning left in, and the shape of a change. |
+| `docs/round-2-summary.md` | Round two reply: what was filed, resolved and corrected, and the help still needed. |
+| `docs/round-3-summary.md` | Round three: the six decisions, what each one costs to build, and the one item still open. |
+| `docs/round-4-summary.md` | Round four: the review-loop and board roadmap — ranked proposals, not yet built. |
 | `REVIEW-PACKET.md` §14 | The block format a reply must come back in to be filed. |
 | `inbox/README.md` | The return channel, end to end: paste → file → resolve → read in a later session. |
 | `tools/ingest-response.mjs` | Files a pasted reply into `inbox/`; validates every block and writes nothing if one is malformed. |
