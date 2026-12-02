@@ -23,7 +23,7 @@ only — read it if the question is specifically about it.
 | `PLAN-WEEK.md` | 382 | 20 | T3 |
 | `PLAN.md` | 195 | 9 | T3 |
 | `README.md` | 305 | 18 | T1 |
-| `REPORT.md` | 249 | 14 | T2 |
+| `REPORT.md` | 254 | 14 | T2 |
 | `REVIEW.md` | 233 | 13 | T2 |
 | `TASKS.md` | 215 | 14 | T3 |
 | `eslint.config.mjs` | 56 | 2 | T3 |
@@ -170,7 +170,7 @@ only — read it if the question is specifically about it.
 | `src/reel/mine.mjs` | 345 | 21 | T3 |
 | `src/reel/theirs.mjs` | 408 | 24 | T3 |
 | `src/reel/tokens.mjs` | 65 | 3 | T3 |
-| `src/render.js` | 2137 | 118 | T3 |
+| `src/render.js` | 2158 | 119 | T3 |
 | `src/routes.js` | 256 | 12 | T2 |
 | `src/schedule.mjs` | 98 | 4 | T3 |
 | `src/settings.mjs` | 86 | 3 | T3 |
@@ -181,7 +181,7 @@ only — read it if the question is specifically about it.
 
 | File | Lines | KB | Tier |
 |---|---:|---:|:--:|
-| `test/acceptance.mjs` | 360 | 17 | T3 |
+| `test/acceptance.mjs` | 383 | 18 | T3 |
 | `test/all.mjs` | 55 | 2 | T3 |
 | `test/attempt.mjs` | 123 | 6 | T3 |
 | `test/briefing.mjs` | 119 | 5 | T3 |

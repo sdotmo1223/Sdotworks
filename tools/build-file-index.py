@@ -25,7 +25,7 @@ groups = {}
 for p, l, s in rows:
     parts = p.split('/')
     if len(parts) > 2:
-        top = parts[0] + '/' + parts[1] + '/'
+        top = parts[0] + '/' + parts[1]
     else:
         top = parts[0] + '/ (top level)'
     groups.setdefault(top, []).append((p, l, s))
@@ -44,7 +44,8 @@ tier = {
 out = []
 out.append('# File index\n')
 out.append('Every file in `project/`, so a file can be requested or sliced without opening the')
-out.append('repository. Line counts are exact at the time of packaging.\n')
+out.append('repository. Line counts are exact at the time of packaging. Regenerate with')
+out.append('`python tools/build-file-index.py` after adding files.\n')
 out.append('Tiers come from `how-to-send-this-to-an-agent.md`: **T0** paste first, **T1** paste when')
 out.append('the conversation narrows to that area, **T2** paste source deliberately, **T3** reference')
 out.append('only — read it if the question is specifically about it.\n')
