@@ -12,7 +12,7 @@
 // retried up to MAX_ATTEMPTS and then die visibly on the board.
 import assert from 'node:assert/strict';
 import { buildBoard } from '../src/board.js';
-import { easternDate, easternStamp } from '../src/routes.js';
+import { easternDate, easternStamp, frontierDateParam } from '../src/routes.js';
 import { renderPage } from '../src/render.js';
 import { evaluateWatches, observe, watchKey } from '../src/watch.mjs';
 import { VAPID, SUBSCRIPTION } from './push-stub.mjs';
@@ -507,7 +507,9 @@ const http = (status) => async () => new Response('', { status });
   const e = list[0];
   ok(/^https:\/\/booking\.flyfrontier\.com\/Flight\/Select\?/.test(e.bookingUrl || ''), 'the entry stores its Frontier search link');
   ok(/\bd1=PHL\b/.test(e.bookingUrl || ''), 'carrying the destination');
-  ok(/dd1=Nov%20/.test(e.bookingUrl || ''), 'and the date in Frontier\'s own param shape');
+  // The fixture is today's date, so the expected param is today's -- a hard-coded
+  // month here rotted the suite red as soon as the calendar moved past Nov 20.
+  ok(new RegExp(`dd1=${frontierDateParam(TODAY).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(e.bookingUrl || ''), 'and the date in Frontier\'s own param shape');
   ok(/^\/rdu\?focus=/.test(e.focusPath || ''), 'the entry stores a token-free focus path');
   eq(decodeURIComponent(String(e.focusPath).split('focus=')[1] || ''), e.key, 'the focus key is the outbox key verbatim');
   ok(!/token/i.test(String(e.bookingUrl) + String(e.focusPath)), 'neither link carries a secret');

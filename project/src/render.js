@@ -1,4 +1,4 @@
-import { MAX_ALL_IN, PEAK_LABEL, MAX_STOPS, MAX_DURATION_MIN, ORIGIN } from './routes.js';
+import { MAX_ALL_IN, PEAK_LABEL, MAX_STOPS, MAX_DURATION_MIN, ORIGIN, easternDate } from './routes.js';
 import { bookabilityHeatmap } from './heatmap.mjs';
 import { releaseTiming, MIN_SAMPLES } from './timing.mjs';
 import { weeklyPattern } from './schedule.mjs';
@@ -277,11 +277,24 @@ const STATE_TONE = { sent: '', pending: ' warn', dead: ' bad', dropped: ' faint'
 
 // Day headings use the page's own clock, never the host's: a group header that
 // disagrees with the stamp above it is the kind of small lie this file avoids.
+// "Today" and "Tomorrow" are claims about America/New_York, where a day lasts 23 or
+// 25 hours across a DST change. Rounding them off `etDay(now ± 86400000)` put the
+// boundary on the host's millisecond clock instead of the Eastern calendar: at 00:30
+// EDT on 2026-11-01, tomorrow read back as 23:30 EST the same evening, so the board
+// had no Tomorrow for the first hour of the day. `easternDate` counts calendar days.
+export function relativeDay(iso, now) {
+  if (!iso) return '';
+  const t = Number(now);
+  const clock = Number.isFinite(t) ? t : Date.now();
+  if (iso === easternDate(0, clock)) return 'Today';
+  if (iso === easternDate(1, clock)) return 'Tomorrow';
+  if (iso === easternDate(-1, clock)) return 'Yesterday';
+  return '';
+}
+
 function dayHeading(day, now) {
   if (!day) return 'Undated';
-  if (day === etDay(now)) return 'Today';
-  if (day === etDay(now - 86400000)) return 'Yesterday';
-  return shortDay(day) || day;
+  return relativeDay(day, now) || shortDay(day) || day;
 }
 
 // U1/U4: the updates block is a co-equal surface with the board, not a footer. It is
@@ -485,8 +498,7 @@ function searchHtml(view, ctx) {
   // U-F: the same filter as the search box, as chips. A date is one thumb away instead of
   // a keyboard, and it composes with the text query rather than replacing it.
   const clock = (ctx && ctx.now) || Date.now();
-  const chipLabel = (iso) =>
-    iso === etDay(clock) ? 'Today' : iso === etDay(clock + 86400000) ? 'Tomorrow' : shortDay(iso).replace(/^[A-Za-z]+, /, '');
+  const chipLabel = (iso) => relativeDay(iso, clock) || shortDay(iso).replace(/^[A-Za-z]+, /, '');
   const dateChips =
     `<button type="button" class="dchip on" data-dchip="" data-dlabel="" aria-pressed="true">All <b>${total}</b></button>` +
     view.dates
@@ -609,10 +621,7 @@ function dateSub(d, now) {
     const v = Number(r.allin);
     return Number.isFinite(v) && (m === null || v < m) ? v : m;
   }, null);
-  const today = etDay(now);
-  const tomorrow = etDay(Number(now) + 86400000);
-  const rel = d.date === today ? 'Today' : d.date === tomorrow ? 'Tomorrow' : '';
-  const parts = [rel];
+  const parts = [relativeDay(d.date, now)];
   parts.push(rows.length ? `${rows.length} option${rows.length === 1 ? '' : 's'}` : 'no bookable options');
   if (cheapest !== null) parts.push(`from <span class="from">$${cheapest.toFixed(2)}</span>`);
   return parts.filter(Boolean).join(' &middot; ');

@@ -170,8 +170,8 @@ only — read it if the question is specifically about it.
 | `src/reel/mine.mjs` | 345 | 21 | T3 |
 | `src/reel/theirs.mjs` | 408 | 24 | T3 |
 | `src/reel/tokens.mjs` | 65 | 3 | T3 |
-| `src/render.js` | 2158 | 119 | T3 |
-| `src/routes.js` | 256 | 12 | T2 |
+| `src/render.js` | 2167 | 120 | T3 |
+| `src/routes.js` | 265 | 12 | T2 |
 | `src/schedule.mjs` | 98 | 4 | T3 |
 | `src/settings.mjs` | 86 | 3 | T3 |
 | `src/timing.mjs` | 161 | 7 | T3 |
@@ -197,7 +197,7 @@ only — read it if the question is specifically about it.
 | `test/liveness.mjs` | 78 | 4 | T3 |
 | `test/merge.mjs` | 75 | 3 | T3 |
 | `test/obslog.mjs` | 233 | 10 | T3 |
-| `test/outbox.mjs` | 538 | 22 | T3 |
+| `test/outbox.mjs` | 540 | 22 | T3 |
 | `test/profiles.mjs` | 73 | 3 | T3 |
 | `test/push-stub.mjs` | 75 | 3 | T3 |
 | `test/push.mjs` | 183 | 7 | T3 |
@@ -208,7 +208,7 @@ only — read it if the question is specifically about it.
 | `test/settings.mjs` | 117 | 5 | T3 |
 | `test/shapes.mjs` | 463 | 19 | T3 |
 | `test/sink.mjs` | 138 | 6 | T3 |
-| `test/stress.mjs` | 1335 | 60 | T3 |
+| `test/stress.mjs` | 1379 | 62 | T3 |
 | `test/updates.mjs` | 143 | 8 | T3 |
 | `test/watch.mjs` | 566 | 28 | T3 |
 | `test/zero.mjs` | 103 | 5 | T3 |

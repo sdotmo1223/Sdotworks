@@ -5,8 +5,12 @@ rows = []
 TEXT = ('.md', '.js', '.mjs', '.json', '.yml', '.toml', '.sh', '.java', '.xml',
         '.txt', '.ps1', '.html', '.css', '.gradle', '.properties')
 
+# Ignored build/output directories are not project files: `npm run dry` leaves
+# `.dry/` snapshots behind, and indexing them made the inventory grow on its own.
+SKIP_DIRS = ('node_modules', '.git', '.dry', '.wrangler', 'dist', 'coverage')
+
 for dp, dn, fn in os.walk(root):
-    dn[:] = [d for d in dn if d not in ('node_modules', '.git')]
+    dn[:] = [d for d in dn if d not in SKIP_DIRS]
     for f in sorted(fn):
         p = os.path.join(dp, f)
         p = p.replace(chr(92), '/')

@@ -119,14 +119,23 @@ export function isBlackout(dateISO) {
 
 // Local-date helpers. Frontier's dates are Eastern; a UTC clock would flip the
 // wrong day for four hours every night, so pin the zone explicitly.
+const EASTERN_DAY = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/New_York',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+// `offsetDays` is counted in Eastern calendar days, not in 86,400,000 ms. A day is
+// 23 or 25 hours long across a DST change, so a fixed millisecond offset lands back
+// on the same date: at 04:30Z on 2026-11-01 (00:30 EDT) a +1 day in milliseconds
+// read as 23:30 EST on the same evening, and "tomorrow" collapsed onto "today".
 export function easternDate(offsetDays = 0, now = Date.now()) {
-  const fmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/New_York',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  return fmt.format(new Date(now + offsetDays * 86400000));
+  const parts = EASTERN_DAY.formatToParts(new Date(now));
+  const g = (t) => Number((parts.find((p) => p.type === t) || {}).value);
+  // Date.UTC month is 0-based; out-of-range day values roll the month and year over.
+  const day = new Date(Date.UTC(g('year'), g('month') - 1, g('day') + offsetDays));
+  return day.toISOString().slice(0, 10);
 }
 
 // Wall-clock compare without timezone arithmetic: now and a flight's `dep` are

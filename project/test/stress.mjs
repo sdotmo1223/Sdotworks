@@ -3,7 +3,7 @@
 // page never throws and never goes blank.
 import assert from 'node:assert';
 import { buildBoard, buildCoverage } from '../src/board.js';
-import { renderPage } from '../src/render.js';
+import { renderPage, relativeDay } from '../src/render.js';
 import { appendTransitions, recordObservation, recordFirstSeen, digestRows } from '../src/history.js';
 import { frequencyTable } from '../src/frequency.js';
 import { bookabilityHeatmap } from '../src/heatmap.mjs';
@@ -278,8 +278,52 @@ check('easternDate pins the zone instead of drifting with UTC', () => {
   // 04:00 UTC on Nov 3 is 23:00 on Nov 2 in New York.
   assert.equal(easternDate(0, Date.UTC(2026, 10, 3, 4, 0, 0)), '2026-11-02');
   assert.equal(easternDate(1, Date.UTC(2026, 10, 3, 4, 0, 0)), '2026-11-03');
+  // DST fall-back: 04:30Z on 2026-11-01 is 00:30 EDT on Nov 1. Adding a fixed
+  // 86,400,000 ms lands at 23:30 EST the same evening, so `tomorrow` collapsed back
+  // onto `today` for the first hour of the Eastern day.
+  const fallBack = Date.UTC(2026, 10, 1, 4, 30, 0);
+  assert.equal(easternDate(0, fallBack), '2026-11-01', 'today across the fall-back');
+  assert.equal(easternDate(1, fallBack), '2026-11-02', 'tomorrow across the fall-back');
+  assert.equal(easternDate(-1, fallBack), '2026-10-31', 'yesterday across the fall-back');
+  // Month and year ends are calendar arithmetic too, not 30-day slips.
+  assert.equal(easternDate(1, Date.UTC(2026, 11, 31, 17, 0, 0)), '2027-01-01');
+  assert.equal(easternDate(1, Date.UTC(2027, 1, 28, 17, 0, 0)), '2027-03-01');
   assert.equal(frontierDateParam('2026-11-03'), 'Nov%2003,%202026');
   assert.equal(frontierDateParam('2027-01-01'), 'Jan%2001,%202027');
+});
+
+check('the day chips still say Today and Tomorrow across the DST fall-back', () => {
+  // 04:30Z on 2026-11-01 is 00:30 EDT. A chip label built from `etDay(clock +
+  // 86400000)` read the same evening (23:30 EST) and so called tomorrow "Nov 2":
+  // for the first hour of the Eastern day the board had no Tomorrow at all.
+  const now = Date.UTC(2026, 10, 1, 4, 30, 0);
+  // Plain rows, not the `flight()` helper: it advances the shared `seq` counter, and
+  // this check must not change the fixtures that later checks measure against.
+  const row = (date, dep) => ({
+    date, dest: 'PHL', city: CITY('PHL'), dep, arr: dep,
+    stops: 'Nonstop', nonstop: true, dur: '1 hrs 47 min', seats: 3, allin: 15.41, goWild: true,
+  });
+  const state = {
+    updatedAt: now,
+    routeCount: ROUTES.length,
+    sweeps: [
+      { date: '2026-11-01', dest: 'PHL', ok: true, blocked: false, at: now, flights: [row('2026-11-01', '2026-11-01 20:00:00')] },
+      { date: '2026-11-02', dest: 'PHL', ok: true, blocked: false, at: now, flights: [row('2026-11-02', '2026-11-02 06:00:00')] },
+    ],
+  };
+  const html = renderPage(buildBoard(state, now), state, [], now, { now });
+  assert.match(html, /Today <b>/, 'today keeps its name');
+  assert.match(html, /Tomorrow <b>/, 'and tomorrow is still tomorrow');
+  // The same boundary in every direction, including the yesterday that the event log
+  // groups under.
+  assert.equal(relativeDay('2026-11-01', now), 'Today');
+  assert.equal(relativeDay('2026-11-02', now), 'Tomorrow');
+  assert.equal(relativeDay('2026-10-31', now), 'Yesterday');
+  assert.equal(relativeDay('2026-11-09', now), '', 'a week out is just its weekday');
+  assert.equal(relativeDay(null, now), '', 'an undated row is not labelled');
+  // And the labels do not move an hour later, when the old arithmetic happened to work.
+  const afterShift = Date.UTC(2026, 10, 1, 5, 30, 0);
+  assert.equal(relativeDay('2026-11-02', afterShift), 'Tomorrow');
 });
 
 check('all 26 blackout dates are covered and normal days are not', () => {
